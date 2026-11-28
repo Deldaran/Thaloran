@@ -74,6 +74,8 @@ public class FirstScreen implements Screen {
     Terrain terrain;
     Assembleur assembleur;
     Batiments batiments;
+    /** Lots L4 et L5 : la couleur de l'heure et les effets d'écran. */
+    Etalonnage etalonnage;
     final Villages villages = new Villages();
     final Habitants habitants = new Habitants();
     Meteo meteo;
@@ -83,7 +85,7 @@ public class FirstScreen implements Screen {
     Chargement chargement;
     final Obstacles obstacles = new Obstacles() {
         public boolean bloque(double x, double y, double z, double r) {
-            return (villages != null && villages.bloque(x, y, z, r)) || (vegetation != null && vegetation.bloque(x, y, z, r));
+            return (villages != null && villages.bloque(x, y, z, r)) || (vegetation != null && vegetation.bloque(x, y, z, r)) || betes.bloque(x, y, z, r);
         }
 
         public boolean surPont(double x, double y, double z) {
@@ -139,6 +141,57 @@ public class FirstScreen implements Screen {
 
     private static final float PERIODE_CARTE = 0.1f;
     private static final double RAYON_TUILES = 300.0;
+    /** Lot K5 : on entend le monde à partir de ce zoom (moins d'un demi-mètre par point à l'écran). */
+    private static final double RAYON_ENTENDRE = 4.0e6;
+    private final Bruits bruits = new Bruits();
+    /** La bourse du joueur à l'image d'avant (-1 : pas encore connue), pour faire tinter les pièces quand elle change. */
+    private int argentEntendu = -1;
+    /** Lot J2 : les bêtes aux prés. */
+    final Betes betes = new Betes();
+    /** Lot J2 : à ce moment de l'année (0 : début du printemps, 1 : fin de l'hiver), les bêtes rentrent à l'étable (l'hiver des champs). */
+    static final float HIVER_ETABLE = 0.84f;
+    /** Lot J2 : la vitesse en selle (fois celle à pied) pour l'âne, la mule, le cheval de selle, le destrier. */
+    static final float VITESSE_ANE = 1.4f, VITESSE_MULE = 1.7f, VITESSE_CHEVAL = 2.4f, VITESSE_DESTRIER = 2.6f;
+    /** Lot J2 : la hauteur (m, à l'écran) dont le cavalier est levé sur un cheval, sur un âne ou une mule. */
+    static final double SELLE_CHEVAL = 0.62, SELLE_ANE = 0.32;
+    private float vitesseMonture = 1f;
+
+    /**
+     * Lot J2 : la monture que le joueur a prise avec lui (place « monture » du sac) le porte : elle est dessinée sous lui,
+     * il est en selle (animation a_cheval, levé de SELLE_*), et il va plus vite. Pas de monture dans l'eau ni en dormant.
+     */
+    private void monture() {
+        int bien = -1;
+        if (incarne && histoire != null && joueur != null && joueur.profondeur <= 0.2f && histoire.joueur.sommeil == Joueur.EVEILLE) {
+            com.deldaran.politics.histoire.Fiche f = histoire.joueur.fiche();
+            if (f != null) bien = f.sac.porteA(com.deldaran.politics.histoire.Biens.BETE);
+        }
+        int sorte = -1, pelage = 0;
+        vitesseMonture = 1f;
+        double selle = 0.0;
+        if (bien == com.deldaran.politics.histoire.Biens.CHEVAL.id || bien == com.deldaran.politics.histoire.Biens.DESTRIER.id) {
+            boolean destrier = bien == com.deldaran.politics.histoire.Biens.DESTRIER.id;
+            sorte = Peintre.CHEVAL;
+            // Le cheval de selle est bai, alezan ou isabelle ; le destrier, noir ou gris (toujours le même pour un même joueur).
+            int[] robes = destrier ? new int[] { 2, 3 } : new int[] { 0, 1, 4 };
+            pelage = robes[(int) Math.floorMod(joueur.apparence.graine, (long) robes.length)];
+            vitesseMonture = destrier ? VITESSE_DESTRIER : VITESSE_CHEVAL;
+            selle = SELLE_CHEVAL;
+        } else if (bien == com.deldaran.politics.histoire.Biens.MULE.id || bien == com.deldaran.politics.histoire.Biens.ANE.id) {
+            sorte = Peintre.ANE;
+            pelage = bien == com.deldaran.politics.histoire.Biens.MULE.id ? 1 : 0;
+            vitesseMonture = bien == com.deldaran.politics.histoire.Biens.MULE.id ? VITESSE_MULE : VITESSE_ANE;
+            selle = SELLE_ANE;
+        }
+        betes.monter(sorte >= 0 ? joueur : null, sorte, pelage, Gdx.graphics.getDeltaTime(), bruits);
+        if (joueur == null) return;
+        Animations.Animation enSelle = Animations.toutes().get("a_cheval");
+        if (sorte >= 0) {
+            if (joueur.animation == null && enSelle != null) joueur.jouer(enSelle);
+            joueur.hauteurPortee = selle;
+        } else if (joueur.animation != null && joueur.animation == enSelle) joueur.arreter();
+        else if (joueur.partenaire == null) joueur.hauteurPortee = 0.0;
+    }
     private static final double ZOOM_CARTE = 5000.0, ZOOM_LIBRE = 166400000.0;
     private static final int MODE_BIOMES = 4;
     private static final float OPACITE_CALQUE = 0.55f;
@@ -239,7 +292,7 @@ public class FirstScreen implements Screen {
         if (touche(Input.Keys.H) && meteo != null) {
             meteo.decalageHeures += 3.0;
         }
-        if (meteo != null) meteo.avancer(delta, accelerationMeteo());
+        if (meteo != null) meteo.avancer(fige() ? 0f : delta, accelerationMeteo());
         if (meteo != null && histoire != null) {
             Joueur hj = histoire.joueur;
             synchronized (hj) {
@@ -315,7 +368,22 @@ public class FirstScreen implements Screen {
             camera.rotationVue = ciel.rotation;
             camera.ecrasementVue = ciel.ecrasement;
             ciel.dessiner(camera, meteo, delta);
+            // Lots L4 et L5 : la couleur de l'heure, le vignettage et le voile au loin, sur le monde vu de près.
+            if (camera.rayonPixels >= RAYON_TUILES && tuiles != null && meteo.pret())
+                etalonnage.dessiner(Gdx.graphics.getBackBufferWidth(), Gdx.graphics.getBackBufferHeight(), tuiles.vueEchelle, ciel.hauteurSoleil, vegetation.couvert, ciel.nuit, ciel.locale.brouillard);
             if (incendies != null && camera.rayonPixels >= RAYON_TUILES) incendies.dessinerLumieres(ciel.nuit);
+            if (lueurs != null && camera.rayonPixels >= RAYON_TUILES) lueurs.dessiner();
+            // Lot K5 : les bruits du monde (pas, gestes, ambiances), quand on est assez près du sol pour entendre.
+            double cosLatitude = Math.cos(camera.latitude);
+            bruits.mettreAJour(delta, cosLatitude * Math.cos(camera.longitude), cosLatitude * Math.sin(camera.longitude), Math.sin(camera.latitude),
+                camera.rayonPixels >= RAYON_ENTENDRE && !ecranCreation.ouvert(), personnages, villages, ciel.locale, ciel.nuit,
+                incendies != null ? incendies.front.enFeu() : 0);
+            // Les pièces tintent quand la bourse du joueur change (achat, vente, salaire, butin) : plus haut quand on gagne.
+            com.deldaran.politics.histoire.Fiche ficheSon = histoire != null ? histoire.joueur.fiche() : null;
+            int argent = ficheSon != null ? ficheSon.argent : -1;
+            if (argentEntendu >= 0 && argent >= 0 && argent != argentEntendu && histoire.joueur.sommeil == Joueur.EVEILLE)
+                Sons.effet("pieces", argent > argentEntendu ? 0.6f : 0.45f, argent > argentEntendu ? 1.06f : 0.94f);
+            argentEntendu = argent;
             if (modeAffichage != MODE_BIOMES) {
                 rendu.dessiner(carte, camera, OPACITE_CALQUE);
             }
@@ -422,6 +490,7 @@ public class FirstScreen implements Screen {
         batiments = new Batiments();
         meteo = new Meteo(terrain);
         ciel = new Ciel(terrain);
+        etalonnage = new Etalonnage();
         incendies = new Incendies(terrain);
         incendies.front.vegetation = vegetation;
         vegetation.incendies = incendies;
@@ -607,9 +676,11 @@ public class FirstScreen implements Screen {
     }
 
     private void dessinerTuiles() {
-        piloter(Gdx.graphics.getDeltaTime());
-        animerObjets(Gdx.graphics.getDeltaTime());
-        errer(Gdx.graphics.getDeltaTime());
+        // Lot M3 : en tour par tour, le temps du jeu ne passe que pendant un tour ; figé, il vaut zéro.
+        float dj = tempsDuJeu(Gdx.graphics.getDeltaTime());
+        piloter(dj);
+        animerObjets(dj);
+        errer(dj);
         traces.mollesse = 0.6f + ciel.locale.neigeSol * 3f + Math.max(0f, ciel.locale.mouille - 0.3f) * 2.5f;
         traces.comblement = ciel.locale.neige;
         traces.villages = villages;
@@ -624,12 +695,23 @@ public class FirstScreen implements Screen {
         vegetation.neige = ciel.locale.neigeSol;
         vegetation.ventEst = ciel.locale.ventEst;
         vegetation.ventNord = ciel.locale.ventNord;
+        // Lot L1 : le soleil et le ciel couvert, pour les ombres portées.
+        if (vegetation.soleil == null) vegetation.soleil = new double[3];
+        if (meteo != null) meteo.soleil(vegetation.soleil);
+        else vegetation.soleil = null;
+        tuiles.soleil = Ombres.actif ? vegetation.soleil : null;
+        vegetation.ombres.nuages = ciel.nuages;
+        ciel.annee = tuiles.annee;
+        vegetation.couvert = Math.min(1f, ciel.locale.nuage + ciel.locale.brouillard + ciel.locale.pluie * 0.5f);
         if (histoire != null) villages.mettreAJour(histoire.population, monde.sphere, terrain, camera);
         if (histoire != null && habitants.foyers == null) habitants.foyers = this::foyersDe;
         if (histoire != null && meteo != null && camera.rayonPixels >= RAYON_JOUEUR * 0.3) {
             double cosLat = Math.cos(camera.latitude);
             habitants.heures = meteo.heures();
-            habitants.mettreAJour(Gdx.graphics.getDeltaTime(), meteo.heureLocale(camera.longitude), accelerationMeteo(), villages, personnages, assembleur, terrain, joueur,
+            // Lot J3 : le moment de l'année (les travaux des champs) et les bêtes des prés (bergers, traite, tonte).
+            habitants.annee = tuiles.annee;
+            habitants.betes = betes;
+            habitants.mettreAJour(dj, meteo.heureLocale(camera.longitude), accelerationMeteo(), villages, personnages, assembleur, terrain, joueur,
                     cosLat * Math.cos(camera.longitude), cosLat * Math.sin(camera.longitude), Math.sin(camera.latitude));
             // Lot H4 : ce que les gens importants ont gagné ou dépensé sous nos yeux va sur leur fiche (sur le fil de l'histoire).
             if (!habitants.bourses.isEmpty()) {
@@ -654,8 +736,20 @@ public class FirstScreen implements Screen {
         tuiles.rues = rues;
         tuiles.dessiner(camera, true);
         vegetation.joueur = joueur;
+        // Lot L7 : les lumières de la nuit (fenêtres, feux de camp), relevées en dessinant, posées après l'étalonnage.
+        if (lueurs == null) lueurs = new Lueurs();
+        vegetation.lueurs = lueurs;
+        lueurs.nuit = ciel.nuit;
+        lueurs.heure = meteo != null ? meteo.heureLocale(camera.longitude) : 12.0;
+        lueurs.commencer(dj);
         double cosCam = Math.cos(camera.latitude);
-        incendies.avancer(Gdx.graphics.getDeltaTime(), villages, ciel.locale, cosCam * Math.cos(camera.longitude), cosCam * Math.sin(camera.longitude), Math.sin(camera.latitude));
+        if (histoire != null && camera.rayonPixels >= RAYON_JOUEUR * 0.3) {
+            betes.mettreAJour(dj, villages, cosCam * Math.cos(camera.longitude), cosCam * Math.sin(camera.longitude), Math.sin(camera.latitude),
+                    ciel.nuit, tuiles.annee >= HIVER_ETABLE, joueur, bruits);
+            monture();
+            vegetation.betes = betes;
+        } else vegetation.betes = null;
+        incendies.avancer(dj, villages, ciel.locale, cosCam * Math.cos(camera.longitude), cosCam * Math.sin(camera.longitude), Math.sin(camera.latitude));
         vegetation.dessiner(camera, tuiles, personnages, assembleur, villages, batiments);
         incendies.dessinerFumee(ciel.nuit);
 
@@ -699,13 +793,63 @@ public class FirstScreen implements Screen {
             suivre();
             return;
         }
-        if (incarne && histoire != null && (lutte != null || histoire.joueur.bataille != null)) {
-            lutte(delta);
-            suivre();
-            return;
+        if (incarne && histoire != null && (lutte != null || bataille != null || (histoire.joueur.bataille != null && histoire.joueur.bataille != batailleJouee))) {
+            // Lot M2 : la bataille contre les brigands se joue en direct ; la reddition (et une bataille sans brigand à l'écran) se rejoue comme avant.
+            Combat.Resultat rb = histoire.joueur.bataille;
+            if (bataille == null && lutte == null && rb != null && rb.direct) bataille = Bataille.commencer(this, rb);
+            if (bataille == null) {
+                lutte(delta);
+                suivre();
+                return;
+            }
         }
-        if (touche(Input.Keys.G)) habitants.agir(Habitants.SALUER, joueur);
-        if (touche(Input.Keys.F)) habitants.agir(Habitants.FRAPPER, joueur);
+        // Lot M3 : Y bascule le tour par tour ; un geste choisi (frapper, garder, esquiver, marcher, Entrée pour attendre) lance un tour.
+        if (incarne && touche(Input.Keys.Y)) {
+            tourParTour = !tourParTour;
+            tourReste = 0f;
+            habitants.annoncer(tourParTour ? "Tour par tour : pendant un combat, le temps se fige ; chaque geste choisi joue une seconde." : "Temps réel.");
+        }
+        agi = touche(Input.Keys.ENTER);
+        Bataille bt = bataille;
+        boolean enBataille = bt != null;
+        if (enBataille) bt.avancer(delta);
+        Melee meleeJoueur = enBataille ? bt.melee : habitants.melee;
+        if (!enBataille && touche(Input.Keys.G)) habitants.agir(Habitants.SALUER, joueur);
+        // Lot M1 : la mêlée. F ou clic gauche : frapper ; clic droit tenu : la garde ; Ctrl : esquiver (plus bas, avec la direction).
+        armerJoueur();
+        if (touche(Input.Keys.F) || clic(Input.Buttons.LEFT)) {
+            agi = true;
+            if (enBataille) bt.frapper();
+            else habitants.agir(Habitants.FRAPPER, joueur);
+        }
+        boolean garde = tenuSouris(Input.Buttons.RIGHT);
+        if (garde != gardeSouris) {
+            agi |= garde;
+            if (enBataille) bt.garde(garde);
+            else habitants.garde(joueur, garde);
+        }
+        gardeSouris = garde;
+        if (!enBataille) actionsHorsCombat();
+        reperer(delta);
+        boolean auTravail = !enBataille && incarne && histoire != null && histoire.joueur.fiche() != null && histoire.joueur.travail().mainActif;
+        if (auTravail) travaillerAMain(delta);
+        if (!enBataille && incarne && histoire != null) dormirAction(delta);
+        if (!enBataille && incarne && histoire != null && histoire.joueur.fiche() != null && histoire.joueur.sommeil == Joueur.EVEILLE) {
+            gestesJoueur();
+            if (!auTravail && touche(Input.Keys.Z)) jouer(histoire.joueur::dormir);
+            if (touche(Input.Keys.M)) jouer(histoire.joueur::allerAuMarche);
+            if (!auTravail && touche(Input.Keys.L)) jouer(histoire.joueur::allerTravailler);
+            if (touche(Input.Keys.Q)) jouer(histoire.joueur::allerAuxMissions);
+            if (touche(Input.Keys.U)) jouer(histoire.joueur::sac);
+            if (touche(Input.Keys.X)) parler();
+        }
+        if (incarne && histoire != null && histoire.joueur.fiche() != null && versionTenue != histoire.joueur.versionTenue) habiller();
+        deplacerJoueur(delta, enBataille, bt, meleeJoueur);
+        if (tourParTour && tourReste <= 0f && agi && combatEnCours()) tourReste = TOUR;
+    }
+
+    /** Lot M2 : les touches de la vie de tous les jours (allumer un feu, offrir, épargner, achever, essais d'animation), hors bataille. */
+    private void actionsHorsCombat() {
         if (touche(Input.Keys.I) && joueur != null && incendies != null && incendies.allumerPres(villages, joueur.position[0], joueur.position[1], joueur.position[2], 3.0) == null) incendies.allumerSol(villages, joueur.position[0], joueur.position[1], joueur.position[2]);
         if (touche(Input.Keys.R)) habitants.agir(Habitants.OFFRIR, joueur);
         if (touche(Input.Keys.E)) habitants.agir(Habitants.EPARGNER, joueur);
@@ -714,20 +858,10 @@ public class FirstScreen implements Screen {
         if (touche(Input.Keys.B)) essayerAnimation(-1);
         if (touche(Input.Keys.V)) essayerAnimation(0);
         if (touche(Input.Keys.C)) joueur.arreter();
-        reperer(delta);
-        boolean auTravail = incarne && histoire != null && histoire.joueur.fiche() != null && histoire.joueur.travail().mainActif;
-        if (auTravail) travaillerAMain(delta);
-        if (incarne && histoire != null) dormirAction(delta);
-        if (incarne && histoire != null && histoire.joueur.fiche() != null && histoire.joueur.sommeil == Joueur.EVEILLE) {
-            gestesJoueur();
-            if (!auTravail && touche(Input.Keys.Z)) jouer(histoire.joueur::dormir);
-            if (touche(Input.Keys.M)) jouer(histoire.joueur::allerAuMarche);
-            if (!auTravail && touche(Input.Keys.L)) jouer(histoire.joueur::allerTravailler);
-            if (touche(Input.Keys.Q)) jouer(histoire.joueur::allerAuxMissions);
-            if (touche(Input.Keys.U)) jouer(histoire.joueur::sac);
-            if (touche(Input.Keys.X)) parler();
-            if (versionTenue != histoire.joueur.versionTenue) habiller();
-        }
+    }
+
+    /** La marche du joueur (ZQSD, Maj pour courir), l'esquive, la caméra, la bande et les campements. */
+    private void deplacerJoueur(float delta, boolean enBataille, Bataille bt, Melee meleeJoueur) {
         double est = 0.0, nord = 0.0;
         if (tenue(Input.Keys.W)) nord += 1.0;
         if (tenue(Input.Keys.S)) nord -= 1.0;
@@ -737,16 +871,34 @@ public class FirstScreen implements Screen {
         if (longueur > 0.0) {
             float allure = incarne && histoire != null ? histoire.joueur.allure : 1f;
             boolean course = tenue(Input.Keys.SHIFT_LEFT) && allure > 0.6f;
-            double vitesse = (course ? COURSE : MARCHE) * allure * delta / longueur;
+            double vitesse = (course ? COURSE : MARCHE) * allure * vitesseMonture * delta / longueur;
             est *= vitesse;
             nord *= vitesse;
         }
         double cr = Math.cos(Personnage.rotationVue), sr = Math.sin(Personnage.rotationVue);
         double versEst = cr * est + sr * nord, versNord = -sr * est + cr * nord;
+        // Lot M1 : esquiver dans le sens de la marche (en arrière sans direction) ; pas de marche pendant un coup ou une esquive, au pas en garde.
+        Melee.Combattant mj = meleeJoueur.existant(joueur);
+        agi |= longueur > 0.0;
+        if (touche(Input.Keys.CONTROL_LEFT)) {
+            agi = true;
+            if (enBataille) bt.esquiver(versEst, versNord);
+            else habitants.esquiver(joueur, versEst, versNord);
+        }
+        if (mj != null && mj.immobile()) {
+            versEst = 0.0;
+            versNord = 0.0;
+        } else if (mj != null && mj.etat == Melee.PARADE) {
+            versEst *= GARDE_ALLURE;
+            versNord *= GARDE_ALLURE;
+        }
+        habitants.melee.obstacles = obstacles;
         joueur.deplacer(versEst, versNord, delta, terrain, point, obstacles);
+        if (mj != null && mj.etat == Melee.PARADE && (versEst != 0.0 || versNord != 0.0)) joueur.enMarche = false;
         suivre();
         if (incarne && histoire != null && histoire.joueur.fiche() != null) {
-            suivreBande(delta);
+            // Lot M2 : pendant la bataille, la bande se bat au lieu de suivre.
+            if (!enBataille) suivreBande(delta);
             camps(delta);
         }
     }
@@ -1056,6 +1208,9 @@ public class FirstScreen implements Screen {
     }
 
     Lutte lutte;
+    /** Lot M2 : la bataille jouée en direct, et la dernière jouée (en attendant que l'après-bataille la retire). */
+    Bataille bataille;
+    Combat.Resultat batailleJouee;
 
     /** Le village (le plus proche du joueur) de cette ville, ou null. */
     Villages.Village villageDe(int ville) {
@@ -1197,7 +1352,7 @@ public class FirstScreen implements Screen {
             for (Brigands.Repaire r : vue) actif |= r.id == b.repaire && r.etats[b.k] == Brigands.EN_VIE;
             boolean loin = pos == null || distanceA(pos) > CAMP_OUBLI;
             boolean parti = b.etat == B_FUITE && b.reste <= 0f;
-            if (!actif && !loin && b.etat == B_CAMP && lutte == null) {
+            if (!actif && !loin && b.etat == B_CAMP && lutte == null && bataille == null) {
                 // Leur bande s'est dispersée (embuscade finie) : ils s'en vont en courant.
                 b.etat = B_FUITE;
                 b.reste = 6f;
@@ -1215,7 +1370,7 @@ public class FirstScreen implements Screen {
                 double l = Math.max(0.1, Math.hypot(campEcart[0], campEcart[1]));
                 b.corps.deplacer(campEcart[0] / l * COURSE * delta, campEcart[1] / l * COURSE * delta, delta, terrain, point, obstacles);
                 if (b.corps.animation == null) b.corps.jouer(anim("fuir_debandade"));
-            } else if (b.etat == B_CAMP && b.corps.animation == null && b.reste <= 0f && lutte == null) {
+            } else if (b.etat == B_CAMP && b.corps.animation == null && b.reste <= 0f && lutte == null && bataille == null) {
                 Animations.Animation a = anim(POSES_CAMP[(int) Math.floorMod(b.graine, POSES_CAMP.length)]);
                 if (a != null) b.corps.jouer(a);
             } else if (b.etat == B_A_TERRE && b.corps.animation == null) b.corps.jouer(anim("a_terre_assomme"));
@@ -1402,7 +1557,34 @@ public class FirstScreen implements Screen {
             mobilierPlans.add(loup(a + Math.PI / 2.0, pas, k % 2));
             n++;
         }
+        // Lot M2 : les flèches et javelots en vol.
+        Bataille bt = bataille;
+        if (bt != null) for (Bataille.Trait t : bt.traits) {
+            terrain.echantillonner(t.position[0], t.position[1], t.position[2], 11, point);
+            if (n * 4 + 4 > mobilierPos.length) mobilierPos = java.util.Arrays.copyOf(mobilierPos, mobilierPos.length * 2);
+            mobilierPos[n * 4] = (float) t.position[0];
+            mobilierPos[n * 4 + 1] = (float) t.position[1];
+            mobilierPos[n * 4 + 2] = (float) t.position[2];
+            mobilierPos[n * 4 + 3] = (float) point.altitude;
+            mobilierPlans.add(trait(Math.atan2(t.nord, t.est), t.javelot));
+            n++;
+        }
         villages.poserObjets(mobilierPos, mobilierPlans, n);
+    }
+
+    /** Lot M2 : l'image d'un trait selon son cap (Batiments.ANGLES directions) et sa sorte. */
+    private final java.util.Map<Integer, Batiments.Plan> traitsPlans = new java.util.HashMap<>();
+
+    private Batiments.Plan trait(double cap, boolean javelot) {
+        int angle = (int) Math.floorMod(Math.round(cap / (2.0 * Math.PI / Batiments.ANGLES)), (long) Batiments.ANGLES);
+        int cle = angle * 2 + (javelot ? 1 : 0);
+        Batiments.Plan pl = traitsPlans.get(cle);
+        if (pl == null) {
+            pl = Batiments.objet(Batiments.TRAIT, javelot ? 1.5 : 0.9, 0.2, 1.4, 0.0, javelot ? 1 : 0);
+            pl.orienter(angle * 2.0 * Math.PI / Batiments.ANGLES);
+            traitsPlans.put(cle, pl);
+        }
+        return pl;
     }
 
     /** Les familles des brigands tués : dans leur ville, un habitant (toujours le même) s'en souvient ; parfois il jure vengeance et devient un rival. */
@@ -1472,7 +1654,7 @@ public class FirstScreen implements Screen {
     }
 
     /** Le corps d'un combattant : le joueur, un membre de la bande, ou un brigand du campement. */
-    private Personnage corpsDe(Combat.Combattant c, Combat.Resultat r) {
+    Personnage corpsDe(Combat.Combattant c, Combat.Resultat r) {
         if (c.joueur) return joueur;
         if (c.camp == Combat.NOUS) {
             for (Suiveur s : suiveurs) if (s.graine == c.graine) return s.corps;
@@ -1757,6 +1939,96 @@ public class FirstScreen implements Screen {
         }
     }
 
+    /** Lot J4 : ce que dit le bandeau dans un champ (le sien, ou à vendre), ou null. */
+    private String champTexte;
+    /** Lot J4 : les placements de lopins déjà demandés (ville × 64 + lopin), oubliés quand la terre se publie de nouveau. */
+    private final java.util.Set<Integer> placementsDemandes = new java.util.HashSet<>();
+    private java.util.List<com.deldaran.politics.histoire.Terre.Vue> vuesPlacees;
+
+    /**
+     * Lot J4 : les lopins du joueur dans le village w deviennent des lanières (w.joueurChamps, peintes selon leur état). Un lopin
+     * sans lanière (acheté à la ferme, ou dont le village a changé) en reçoit une libre, la plus proche. Puis la lanière sous le
+     * joueur (pa, pb, mètres locaux) : la sienne, ou une à acheter.
+     */
+    private void champsJoueur(Joueur j, Villages.Village w, double pa, double pb) {
+        float[] c = w.champs;
+        int nb = c.length / Villages.CHAMP;
+        java.util.List<com.deldaran.politics.histoire.Terre.Vue> vues = j.terre().vues;
+        if (vues != vuesPlacees) {
+            vuesPlacees = vues;
+            placementsDemandes.clear();
+        }
+        float[] jc = null;
+        for (com.deldaran.politics.histoire.Terre.Vue v : vues) {
+            if (v.ville != w.ville) continue;
+            int k = Double.isNaN(v.a) ? -1 : lanierePres(c, v.a, v.b, 1.0);
+            if (k < 0 || (jc != null && !Float.isNaN(jc[k / Villages.CHAMP * 3]))) {
+                // Sans lanière : la plus proche de l'ancienne place (ou du village) parmi les champs libres.
+                int libre = laniereLibre(c, jc, Double.isNaN(v.a) ? 0.0 : v.a, Double.isNaN(v.a) ? 0.0 : v.b);
+                int cle = v.ville * 64 + v.lopin;
+                if (libre >= 0 && placementsDemandes.add(cle)) {
+                    int ville = v.ville, lopin = v.lopin;
+                    double a = c[libre], b = c[libre + 1];
+                    histoire.demander(() -> j.terre().placer(ville, lopin, a, b));
+                }
+                continue;
+            }
+            if (jc == null) {
+                jc = new float[nb * Villages.Village.CHAMPS_JOUEUR];
+                java.util.Arrays.fill(jc, Float.NaN);
+            }
+            int i = k / Villages.CHAMP * Villages.Village.CHAMPS_JOUEUR;
+            jc[i] = v.sorte;
+            jc[i + 1] = v.an;
+            jc[i + 2] = v.journalier ? 1f : 0f;
+        }
+        if (!java.util.Arrays.equals(jc, w.joueurChamps)) {
+            w.joueurChamps = jc;
+            rues.versionChamps++;
+        }
+        // La lanière sous les pieds (un champ, un potager ou une friche ; pas les prés ni les vergers).
+        double[] vu = null;
+        for (int k = 0; k + Villages.CHAMP <= c.length; k += Villages.CHAMP) {
+            int sorte = (int) c[k + 6];
+            if (sorte == Villages.PRE || sorte == Villages.VERGER) continue;
+            double da = pa - c[k], db = pb - c[k + 1];
+            double x = da * c[k + 2] + db * c[k + 3], z = -da * c[k + 3] + db * c[k + 2];
+            if (Math.abs(x) > c[k + 4] || Math.abs(z) > c[k + 5]) continue;
+            vu = new double[] { w.ville, c[k], c[k + 1], sorte, k, c[k + 4], c[k + 5] };
+            break;
+        }
+        j.champVu = vu;
+        // Ton champ, si la lanière sous tes pieds est à toi.
+        com.deldaran.politics.histoire.Terre.Vue sous = null;
+        if (vu != null) for (com.deldaran.politics.histoire.Terre.Vue v : vues) if (v.ville == w.ville && !Double.isNaN(v.a) && Math.hypot(v.a - vu[1], v.b - vu[2]) < 1.0) sous = v;
+        if (vu == null) champTexte = null;
+        else if (sous != null) champTexte = "Ton champ : " + sous.etat + (sous.action != null ? " (L pour " + sous.action + ", M pour ce champ)" : " (M pour ce champ)");
+        else champTexte = "Devant toi : " + ((int) vu[3] == Villages.LEGUMES ? "un potager" : (int) vu[3] == Villages.FRICHE ? "un champ en friche" : "un champ de blé") + " (M pour l'acheter ou le louer)";
+    }
+
+    /** Lot J4 : le champ (indice dans c) dont le centre est à moins de d m de (a, b), ou -1. */
+    private static int lanierePres(float[] c, double a, double b, double d) {
+        for (int k = 0; k + Villages.CHAMP <= c.length; k += Villages.CHAMP) if (Math.hypot(c[k] - a, c[k + 1] - b) < d) return k;
+        return -1;
+    }
+
+    /** Lot J4 : le champ cultivable (blé, potager) qui n'est pas au joueur, le plus proche de (a, b) ; -1 s'il n'y en a pas. */
+    private static int laniereLibre(float[] c, float[] jc, double a, double b) {
+        int mieux = -1;
+        double dm = Double.MAX_VALUE;
+        for (int k = 0; k + Villages.CHAMP <= c.length; k += Villages.CHAMP) {
+            int sorte = (int) c[k + 6];
+            if (sorte != Villages.BLE && sorte != Villages.LEGUMES) continue;
+            if (jc != null && !Float.isNaN(jc[k / Villages.CHAMP * 3])) continue;
+            double d = Math.hypot(c[k] - a, c[k + 1] - b);
+            if (d < dm) {
+                dm = d;
+                mieux = k;
+            }
+        }
+        return mieux;
+    }
+
     String bandeau() {
         if (joueur == null || cameraController.libre) return null;
         String sante = joueur.sante < 0.999f ? String.format("Sante %.0f%%", joueur.sante * 100f) : null;
@@ -1765,6 +2037,10 @@ public class FirstScreen implements Screen {
             sante = sante == null ? f : sante + " · " + f;
         }
         String texte = habitants.annonceReste > 0f ? habitants.annonce : null;
+        if (tourParTour && combatEnCours()) {
+            String t = fige() ? aToi() : String.format("Tour par tour : le monde joue (%.1f s)", tourReste);
+            texte = texte == null ? t : texte + "\n" + t;
+        }
         if (incarne && histoire != null && histoire.joueur.travail().mainActif) {
             String hud = histoire.joueur.travail().mainTexte;
             texte = texte == null ? hud : texte + "\n" + hud;
@@ -1778,6 +2054,7 @@ public class FirstScreen implements Screen {
         if (texte == null && devantRuine && devant == null && incarne && histoire != null && histoire.joueur.fiche() != null)
             texte = "Devant toi : une ruine (M pour y bâtir un atelier)";
         if (texte == null && tableauProche && incarne && histoire != null && histoire.joueur.fiche() != null) texte = "Devant toi : le tableau des annonces (Q pour le lire)";
+        if (texte == null && champTexte != null && incarne && histoire != null && histoire.joueur.fiche() != null) texte = champTexte;
         if (texte == null && devantMien && incarne && histoire != null && histoire.joueur.fiche() != null) texte = "Devant toi : " + devant + " (M pour le gérer)";
         if (texte == null && devant != null && incarne && histoire != null && histoire.joueur.fiche() != null) texte = "Devant toi : " + devant + " (M pour commercer, L pour travailler" + (devant.equals("le marché") ? ", Q pour le tableau des missions)" : ")");
         if (texte == null && terrainDevant && incarne && histoire != null && histoire.joueur.fiche() != null) texte = "Devant toi : un terrain libre (M pour y bâtir)";
@@ -1975,6 +2252,8 @@ public class FirstScreen implements Screen {
             devantRuine = false;
             terrainDevant = false;
             j.terrainLibre = null;
+            j.champVu = null;
+            champTexte = null;
             villageVu = null;
             tableauProche = false;
             j.devantTableau = false;
@@ -2136,6 +2415,12 @@ public class FirstScreen implements Screen {
         }
         j.terrainLibre = terrainVu;
         terrainDevant = terrainVu != null;
+        // Lot J4 : les champs du joueur dans ce village, et la lanière sous ses pieds.
+        if (incarne && j.fiche() != null) champsJoueur(j, w, pa, pb);
+        else {
+            j.champVu = null;
+            champTexte = null;
+        }
         int[] batis = j.batisVue;
         boolean refaire = false;
         for (int k = 0; batis != null && k + 2 < batis.length; k += 3) {
@@ -2247,6 +2532,136 @@ public class FirstScreen implements Screen {
                 return;
             }
         }
+    }
+
+    /** Lot L7 : les lumières de la nuit. */
+    Lueurs lueurs;
+
+    /** Lot M3 : le tour par tour (touche Y). Figé, le joueur choisit son geste ; le monde joue alors TOUR s, puis se fige de nouveau. */
+    static final float TOUR = 1.0f;
+    /** Les adversaires dont on dit, le temps figé, ce qu'ils font : à moins de MENACE m ; au plus MENACES lignes. */
+    static final double MENACE = 4.0;
+    static final int MENACES = 4;
+    boolean tourParTour;
+    float tourReste;
+    private boolean agi;
+
+    /** Le temps du jeu de cette image : tout le temps hors combat ou en temps réel ; en tour par tour, ce qui reste du tour (zéro, figé). */
+    private float tempsDuJeu(float vrai) {
+        if (!tourParTour || !combatEnCours()) {
+            tourReste = 0f;
+            return vrai;
+        }
+        if (tourReste <= 0f) return 0f;
+        float d = Math.min(vrai, tourReste);
+        tourReste -= d;
+        return d;
+    }
+
+    /** Le temps est figé : tour par tour, en combat, entre deux tours. */
+    boolean fige() {
+        return tourParTour && tourReste <= 0f && combatEnCours();
+    }
+
+    /** Un combat où le joueur peut agir : la bataille en direct (lui debout), ou une rixe (un villageois qui se bat contre lui, tout près). */
+    boolean combatEnCours() {
+        if (joueur == null || !incarne) return false;
+        Bataille bt = bataille;
+        if (bt != null) {
+            Melee.Combattant c = bt.melee.existant(joueur);
+            return bt.fin < 0f && c != null && c.etat != Melee.HORS;
+        }
+        if (habitants.joueurATerre > 0f) return false;
+        double[] e = new double[2];
+        for (Melee.Combattant c : habitants.melee.tous()) {
+            if (!(c.qui instanceof Villageois w) || (w.activite != Villageois.COMBATTRE && w.activite != Villageois.TRAQUER)) continue;
+            ecart(joueur.position, c.corps.position, e);
+            if (Math.hypot(e[0], e[1]) < 12.0) return true;
+        }
+        return false;
+    }
+
+    /** Le temps figé : les gestes possibles, puis ce que fait chaque adversaire proche (un coup qui vient et quand, sa garde, une ouverture). */
+    private String aToi() {
+        StringBuilder t = new StringBuilder("À toi : F frapper · clic droit garde · Ctrl esquiver · ZQSD marcher · Entrée attendre · Y temps réel");
+        Bataille bt = bataille;
+        Melee m = bt != null ? bt.melee : habitants.melee;
+        Melee.Combattant moi = m.existant(joueur);
+        int lignes = 0;
+        double[] e = new double[2];
+        for (Melee.Combattant c : m.tous()) {
+            if (c == moi || c.etat == Melee.HORS || (moi != null && c.camp == moi.camp) || lignes >= MENACES) continue;
+            ecart(joueur.position, c.corps.position, e);
+            double d = Math.hypot(e[0], e[1]);
+            if (d > MENACE) continue;
+            String nom = c.qui instanceof Villageois w ? (w.nomReel != null ? w.nomReel : "Un villageois")
+                    : c.qui instanceof Integer i && bt != null && !bt.r.tous.get(i).nom.isEmpty() ? bt.r.tous.get(i).nom : "Un adversaire";
+            String quoi;
+            if (c.etat == Melee.PREPARE) {
+                float reste = Math.max(0f, c.impact - c.temps);
+                boolean porte = d <= c.profil.portee + Personnage.RAYON_CORPS;
+                quoi = String.format("frappe dans %.2f s", reste) + (!porte ? " (hors de portée)" : reste < Melee.PARADE_PARFAITE ? " : garde maintenant (parade parfaite)" : "");
+            } else if (c.etat == Melee.PARADE) quoi = "est en garde";
+            else if (c.etat == Melee.CHANCELLE) quoi = "chancelle : frappe-le";
+            else if (c.etat == Melee.ESQUIVE) quoi = "esquive";
+            else if (c.etat == Melee.RECUPERE) quoi = "se remet de son coup";
+            else continue;
+            t.append('\n').append(nom).append(String.format(" (%.1f m) ", d)).append(quoi);
+            lignes++;
+        }
+        // Les flèches et javelots qui viennent vers le joueur.
+        if (bt != null) for (Bataille.Trait tr : bt.traits) {
+            if (bt.r.tous.get(tr.tireur).camp == Combat.NOUS) continue;
+            ecart(tr.position, joueur.position, e);
+            double d = Math.hypot(e[0], e[1]), v = Math.hypot(tr.est, tr.nord);
+            if (d < 1e-6 || v < 1e-6 || (e[0] * tr.est + e[1] * tr.nord) / (d * v) < 0.97) continue;
+            t.append('\n').append(tr.javelot ? "Un javelot" : "Une flèche").append(String.format(" arrive dans %.2f s", d / v));
+        }
+        return t.toString();
+    }
+
+    /** Lot M1 : en garde, on avance à cette fraction du pas. */
+    static final double GARDE_ALLURE = 0.4;
+    /** Lot M1 : le clic droit était-il tenu à l'image d'avant (on ne transmet que les changements) ? */
+    private boolean gardeSouris;
+
+    /** Lot M1 : l'arme, le bouclier, l'armure et la force du joueur pour la mêlée ; l'arme passe en main. */
+    private void armerJoueur() {
+        if (joueur == null) return;
+        Melee.Combattant c = habitants.combattantJoueur(joueur);
+        if (c == null) return;
+        int[] portes = incarne && histoire != null ? histoire.joueur.portes : null;
+        int[] eq = Combat.equipement(portes);
+        boolean bouclier = false;
+        if (portes != null) for (int id : portes) bouclier |= id == Biens.BOUCLIER.id || id == Biens.ECU.id;
+        com.deldaran.politics.histoire.Fiche f = incarne && histoire != null ? histoire.joueur.fiche() : null;
+        float force = f != null ? Combat.forceJoueur(f, eq[0]) : Combat.force(25f, eq[0]);
+        if (c.arme != eq[0] || c.bouclier != bouclier) {
+            Biens.Bien b = eq[0] >= 0 ? Biens.get(eq[0]) : null;
+            if (b != null && b.piece >= 0 && joueur.tenue().porte(b.piece)) joueur.tenue().tenir(b.piece);
+            if (bouclier) {
+                Biens.Bien s = Biens.get(portes != null && java.util.Arrays.stream(portes).anyMatch(id -> id == Biens.ECU.id) ? Biens.ECU.id : Biens.BOUCLIER.id);
+                if (s.piece >= 0 && joueur.tenue().porte(s.piece)) joueur.tenue().tenir(s.piece);
+            }
+        }
+        habitants.melee.armer(c, eq[0], bouclier, Combat.protection(eq[1]), force);
+    }
+
+    /** Lot M1 : un clic de souris dans le monde (pas sur une fenêtre ouverte). */
+    private boolean clic(int bouton) {
+        if (!mondeLibre() || !Gdx.input.isButtonJustPressed(bouton)) return false;
+        // Un clic sur un bouton de l'interface (celui du haut) n'est pas un coup.
+        if (ui == null) return true;
+        com.badlogic.gdx.math.Vector2 v = ui.getStage().screenToStageCoordinates(new com.badlogic.gdx.math.Vector2(Gdx.input.getX(), Gdx.input.getY()));
+        return ui.getStage().hit(v.x, v.y, true) == null;
+    }
+
+    private boolean tenuSouris(int bouton) {
+        return mondeLibre() && Gdx.input.isButtonPressed(bouton);
+    }
+
+    private boolean mondeLibre() {
+        return (ui == null || (!ui.saisieActive() && !ui.ouverte())) && (pause == null || !pause.ouvert()) && (ecranCreation == null || !ecranCreation.ouvert());
     }
 
     private boolean touche(int k) {
@@ -3058,6 +3473,7 @@ public class FirstScreen implements Screen {
 
     @Override
     public void dispose() {
+        bruits.taire();
         carte.dispose();
         fond.dispose();
         rendu.dispose();
@@ -3067,6 +3483,7 @@ public class FirstScreen implements Screen {
         if (batiments != null) batiments.dispose();
         if (meteo != null) meteo.dispose();
         if (ciel != null) ciel.dispose();
+        if (etalonnage != null) etalonnage.dispose();
         if (incendies != null) incendies.dispose();
         if (traces != null) traces.dispose();
         if (rues != null) rues.dispose();

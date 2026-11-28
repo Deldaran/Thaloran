@@ -26,7 +26,20 @@ public class Ciel {
     private float temps;
     private final double[] soleil = new double[3];
     private float attenteVie;
-    private float lucioles, moucherons, pollen, papillons, brume;
+    private float lucioles, moucherons, pollen, papillons, brume, feuillage;
+    /** Lot L11 : la poussière dorée du lieu (selon le biome), avant le soleil et le temps qu'il fait. */
+    private float poussiere;
+    /** Lot L11 : la poussière en plein jour, et au soleil bas (sinus de la hauteur sous SOLEIL_DORE) ; ses couleurs. */
+    static final float POUSSIERE_JOUR = 0.3f, SOLEIL_DORE = 0.35f;
+    static final float[] POUSSIERE_MIDI = { 1f, 0.92f, 0.7f }, POUSSIERE_SOIR = { 1f, 0.72f, 0.36f };
+    /** Lot L6 : le moment de l'année (RenduTuiles.annee, 0 à 1), pour les feuilles d'automne. */
+    public float annee = 0.3f;
+    /** Lot L6 : combien de feuilles tombent à cette image (0 à 1). */
+    public float feuilles;
+    /** Lot L6 : le passage des nuages, pour les ombres (Ombres.nuagesDans) : décalage, rotation, m/pixel, écrasement, écran, vent, temps, couverture. */
+    public final float[] nuages = new float[12];
+    /** Lot L4 : le sinus de la hauteur du soleil, au centre de la vue. */
+    public double hauteurSoleil;
 
     public Ciel(Terrain terrain) {
         this.terrain = terrain;
@@ -59,7 +72,7 @@ public class Ciel {
         }
         float calme = 1f - Math.min(1f, locale.pluie * 1.5f + locale.neige * 2f + locale.orage);
         meteo.soleil(soleil);
-        double hauteurSoleil = cx * soleil[0] + cy * soleil[1] + cz * soleil[2];
+        hauteurSoleil = cx * soleil[0] + cy * soleil[1] + cz * soleil[2];
         nuit = (float) lisse(0.1, -0.05, hauteurSoleil);
         float jour = 1f - nuit;
 
@@ -101,6 +114,30 @@ public class Ciel {
         shader.setUniformf("u_pollen", pollen * calme * jour);
         shader.setUniformf("u_papillons", papillons * calme * jour);
         shader.setUniformf("u_soleil", (float) soleil[0], (float) soleil[1], (float) soleil[2]);
+        shader.setUniformf("u_doree", Etalonnage.actif ? 0f : 1f);
+        // Lot L6 : les feuilles tombent en automne (de 0,62 à 0,84 de l'année), plus fort par vent.
+        double automne = lisse(0.6, 0.68, annee) * (1.0 - lisse(0.82, 0.86, annee));
+        float souffle = (float) Math.min(1.0, 0.5 + Math.hypot(ventEst, ventNord) / 10.0);
+        feuilles = (float) (feuillage * automne) * souffle * calme;
+        shader.setUniformf("u_feuilles", feuilles);
+        // Lot L11 : la poussière dorée, dans le soleil : un peu en plein jour, beaucoup au soleil bas ; pas sous les nuages.
+        float dore = (float) (hauteurSoleil <= 0.0 ? 0.0 : 1.0 - lisse(0.05, SOLEIL_DORE, hauteurSoleil));
+        float soleilVu = (float) (lisse(0.0, 0.06, hauteurSoleil) * (1.0 - Math.min(1.0, locale.nuage * 1.3)));
+        shader.setUniformf("u_poussiere", poussiere * calme * soleilVu * (POUSSIERE_JOUR + (1f - POUSSIERE_JOUR) * dore));
+        shader.setUniformf("u_poussiereCouleur", POUSSIERE_MIDI[0] + (POUSSIERE_SOIR[0] - POUSSIERE_MIDI[0]) * dore, POUSSIERE_MIDI[1] + (POUSSIERE_SOIR[1] - POUSSIERE_MIDI[1]) * dore,
+                POUSSIERE_MIDI[2] + (POUSSIERE_SOIR[2] - POUSSIERE_MIDI[2]) * dore);
+        nuages[0] = (float) modulo(camera.glissementX * RAYON_METRES);
+        nuages[1] = (float) modulo(camera.glissementY * RAYON_METRES);
+        nuages[2] = (float) cr;
+        nuages[3] = (float) sr;
+        nuages[4] = (float) mpp;
+        nuages[5] = ecrasement;
+        nuages[6] = largeur;
+        nuages[7] = hauteur;
+        nuages[8] = (float) ventEst;
+        nuages[9] = (float) ventNord;
+        nuages[10] = temps;
+        nuages[11] = (float) (locale.nuage * (1.0 - lisse(0.6, 3.0, mpp)));
         pinceau.draw(blanc, 0f, 0f, largeur, hauteur);
         pinceau.end();
         pinceau.setBlendFunction(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
@@ -111,15 +148,16 @@ public class Ciel {
         byte biome = terrain.biome(x, y, z, point);
         boolean terre = point.altitude >= 0f;
         float chaud = Math.max(0f, Math.min(1f, (point.temperature - 4f) / 10f));
-        lucioles = moucherons = pollen = papillons = 0f;
+        lucioles = moucherons = pollen = papillons = feuillage = poussiere = 0f;
         brume = 0.06f;
         if (!terre) return;
+        poussiere = biome == Biome.DESERT ? 0.9f : biome == Biome.SAVANE ? 0.7f : biome == Biome.FORET || biome == Biome.PRAIRIE ? 0.6f : biome == Biome.JUNGLE ? 0.5f : 0.35f;
         switch (biome) {
-            case Biome.FORET: lucioles = 0.6f; moucherons = 0.4f; pollen = 0.3f; papillons = 0.2f; brume = 0.25f; break;
+            case Biome.FORET: lucioles = 0.6f; moucherons = 0.4f; pollen = 0.3f; papillons = 0.2f; brume = 0.25f; feuillage = 1f; break;
             case Biome.JUNGLE: lucioles = 1f; moucherons = 0.7f; pollen = 0.2f; papillons = 0.5f; brume = 0.4f; break;
-            case Biome.TAIGA: lucioles = 0.3f; moucherons = 0.5f; pollen = 0.15f; brume = 0.3f; break;
-            case Biome.PRAIRIE: lucioles = 0.1f; moucherons = 0.2f; pollen = 0.8f; papillons = 0.6f; break;
-            case Biome.SAVANE: moucherons = 0.3f; pollen = 0.5f; papillons = 0.4f; break;
+            case Biome.TAIGA: lucioles = 0.3f; moucherons = 0.5f; pollen = 0.15f; brume = 0.3f; feuillage = 0.25f; break;
+            case Biome.PRAIRIE: lucioles = 0.1f; moucherons = 0.2f; pollen = 0.8f; papillons = 0.6f; feuillage = 0.6f; break;
+            case Biome.SAVANE: moucherons = 0.3f; pollen = 0.5f; papillons = 0.4f; feuillage = 0.1f; break;
             case Biome.TOUNDRA: case Biome.MONTAGNE: pollen = 0.2f; brume = 0.15f; break;
             default: break;
         }

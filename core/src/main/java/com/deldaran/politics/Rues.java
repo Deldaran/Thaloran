@@ -69,6 +69,10 @@ public class Rues {
         return (float) texel;
     }
 
+    /** Lot J4 : à changer quand les champs du joueur changent (leur état) : la texture des champs est refaite. */
+    public int versionChamps;
+    private int champsVus = -1;
+
     public void mettreAJour(GameCamera camera, Villages villages, double metresPixel, double demiVue) {
         actif = metresPixel < METRES_PIXEL_MAX;
         int voulu = NIVEAUX - 1;
@@ -93,8 +97,12 @@ public class Rues {
             placee = true;
             versionVue = villages.version;
             dessiner(villages);
+            champsVus = versionChamps;
             mx = 0.0;
             my = 0.0;
+        } else if (champsVus != versionChamps) {
+            champsVus = versionChamps;
+            dessinerChamps(villages);
         }
         cameraX = (float) mx;
         cameraY = (float) my;
@@ -163,8 +171,16 @@ public class Rues {
                 double angle = Math.atan2(ub, ua);
                 if (angle < 0.0) angle += Math.PI;
                 if (angle >= Math.PI) angle -= Math.PI;
-                int code = ((int) c[k + 6] & 7) * 32 + ((int) c[k + 7] & 31);
-                remplirChamp(a, b, ua / l, ub / l, c[k + 4], c[k + 5], code, (int) Math.round(angle / Math.PI * 255.0) & 255);
+                // Lot J4 : un champ du joueur montre son état (sa sorte, et le moment du calendrier dans le rouge).
+                int sorte = (int) c[k + 6], etat = 0;
+                float[] jc = village.joueurChamps;
+                int ij = k / Villages.CHAMP * Villages.Village.CHAMPS_JOUEUR;
+                if (jc != null && ij < jc.length && !Float.isNaN(jc[ij])) {
+                    sorte = (int) jc[ij];
+                    etat = 1 + Math.round(Math.max(0f, Math.min(1f, jc[ij + 1])) * 254f);
+                }
+                int code = (sorte & 7) * 32 + ((int) c[k + 7] & 31);
+                remplirChamp(a, b, ua / l, ub / l, c[k + 4], c[k + 5], code, (int) Math.round(angle / Math.PI * 255.0) & 255, etat);
             }
         }
         ByteBuffer pixels = imageChamps.getPixels();
@@ -174,7 +190,7 @@ public class Rues {
         textureChamps.draw(imageChamps, 0, 0);
     }
 
-    private void remplirChamp(double a0, double b0, double ca, double sa, double demiL, double demiW, int code, int angle) {
+    private void remplirChamp(double a0, double b0, double ca, double sa, double demiL, double demiW, int code, int angle, int etat) {
         double portee = Math.hypot(demiL, demiW);
         double demiCote = TAILLE * texel * 0.5;
         if (Math.abs(a0) - portee > demiCote || Math.abs(b0) - portee > demiCote) return;
@@ -192,6 +208,7 @@ public class Rues {
                 int bord = (int) Math.max(1, Math.min(255, Math.round(d * 10.0)));
                 int k = (j * TAILLE + i) * 4;
                 if (bord <= (champs[k + 3] & 255)) continue;
+                champs[k] = (byte) etat;
                 champs[k + 1] = (byte) code;
                 champs[k + 2] = (byte) angle;
                 champs[k + 3] = (byte) bord;

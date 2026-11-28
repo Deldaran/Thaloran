@@ -48,6 +48,17 @@ public class Villageois {
     /** Lot H2 : le nom de l'habitant de la Foule qu'il est (sa graine est son id) ; null pour un villageois tiré de sa maison. */
     public String nomReel;
 
+    /**
+     * Lot J3 : la terre qu'il travaille (Gens.AUCUNE, CULTIVE, BERGER) ; son champ (indice dans village.champs, -1 sans) ; les gestes
+     * de sa tâche du moment (null : pas aux champs) et si elle se fait en marchant (labour, semailles) ; où il en est : le long du
+     * rang (m), le rang (m en travers), le sens ; la bête qu'il tient (traite, tonte).
+     */
+    public int terre, champ = -1, sens = 1;
+    public String[] tache;
+    public boolean tacheMobile;
+    public double sillon, rang;
+    public Betes.Bete bete;
+
     public Villageois(Personnage corps, Villages.Village village, int maison, int travail, int metier, boolean enfant, long graine) {
         this.corps = corps;
         this.village = village;
@@ -68,7 +79,8 @@ public class Villageois {
 
     public String description() {
         String quoi = activite < 0 ? "-" : NOMS[activite];
-        String metierNom = travail >= 0 ? Metiers.NOMS[village.metiers[travail]] : enfant ? "enfant" : "foyer";
+        String metierNom = travail >= 0 ? Metiers.NOMS[village.metiers[travail]] : enfant ? "enfant" : terre == 2 ? "berger" : terre == 1 ? "paysan" : "foyer";
+        if (tache != null && activite == TRAVAIL) metierNom += " (" + tache[0] + ")";
         String qui = lien != null ? lien.nomComplet() + ", " : "";
         return qui + metierNom + ", " + quoi + (enRoute ? " (en route)" : "") + String.format(" faim %.0f%% fatigue %.0f%% social %.0f%% sommeil %.0f%% envie %.0f%% bourse %d", faim * 100f, fatigue * 100f, social * 100f, sommeil * 100f, envie * 100f, bourse);
     }

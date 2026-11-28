@@ -24,7 +24,6 @@ public class Incendies {
 
     public static final int FEU = 1, BRAISES = 2, RUINE = 3;
     private static final int FLAMME = 0, FUMEE = 1, ETINCELLE = 2, BRANDON = 3;
-    private static final String[] ETATS = { "", "en feu", "braises", "ruine" };
 
     public static class Foyer {
         public long cle;
@@ -831,25 +830,6 @@ public class Incendies {
         float cote = (r * 2 + 1) * unite;
         if (r > RAYONS) r = RAYONS;
         b.draw(disque[r], Math.round(x - cote / 2f), Math.round(y - cote / 2f), cote, cote);
-    }
-
-    private void flamme(SpriteBatch b, float x, float y, float rayonMetres) {
-        float unite = UNITE * pixelsMetre / (float) COS_CAMERA;
-        int r = Math.max(1, Math.round(rayonMetres / UNITE));
-        float l = (r * 2 + 1) * unite, h = (r * 4 + 1) * unite;
-        if (r > RAYONS) r = RAYONS;
-        b.draw(langue[r], Math.round(x - l / 2f), Math.round(y - l / 2f), l, h);
-    }
-
-    private void couleurFlamme(SpriteBatch b, float t, float alpha) {
-        if (t < 0.3f) b.setColor(1f, 0.56f, 0.12f, alpha);
-        else if (t < 0.65f) b.setColor(0.9f, 0.3f, 0.06f, alpha);
-        else b.setColor(0.5f, 0.1f, 0.04f, alpha * 0.8f);
-    }
-
-    private boolean garder(int i, Foyer f) {
-        if (sorte[i] != FLAMME) return false;
-        return f != null ? source[i] == f : source[i] != null && source[i].vu;
     }
 
     private void brasier(SpriteBatch b, Foyer f, boolean lumiere, float alpha) {

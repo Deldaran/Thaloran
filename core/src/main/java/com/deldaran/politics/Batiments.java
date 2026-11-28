@@ -33,6 +33,9 @@ public class Batiments {
     public static final int ROUE_EAU = 17, AILES = 18, PHASES_MOULIN = 4;
     /** Lot G3 : un loup (variante = pas + 4 × pelage : 4 pas, 2 pelages). */
     public static final int LOUP = 19, PAS_LOUP = 4;
+    /** Lot M2 : un trait en vol, la pointe vers +x (variante 0 : flèche ; 1 : javelot), à TRAIT_HAUTEUR m du sol. */
+    public static final int TRAIT = 20;
+    public static final double TRAIT_HAUTEUR = 1.25;
     /** Rangées de la palette (palettes/sol.png) : 0-15 le monde d'origine ; 16 feu, 17 sang, 18 or terni, 19 pourpre, 20 indigo,
      *  21 lueur spectrale, 22 bile, 23 os et parchemin. Chaque rangée : 8 teintes, de la plus sombre à la plus claire. */
     public static final int RANGEES = 24;
@@ -115,7 +118,7 @@ public class Batiments {
         }
 
         public boolean bloque(double est, double nord, double rayon) {
-            if (style == ARCHE || style == PONTON || style == PORTAIL || style == AILES || style == LOUP) return false;
+            if (style == ARCHE || style == PONTON || style == PORTAIL || style == AILES || style == LOUP || style == TRAIT) return false;
             double c = Math.cos(angle), s = Math.sin(angle);
             double sud = -nord;
             double x = est * c - sud * s, z = est * s + sud * c;
@@ -145,10 +148,20 @@ public class Batiments {
 
     public static class Image {
         public final Texture texture;
+        /** Lot L1 : la hauteur de chaque pixel (rouge, au dixième de mètre), pour recevoir les ombres ; null à la lumière d'atelier. */
+        public final Texture hauteurs;
         public final int ancreX, ancreY;
+        /** Lot L7 : le halo des fenêtres (blanc, l'opacité floutée autour des vitres), plus large de LUEUR_MARGE pixels de chaque
+         *  côté ; null sans fenêtre. */
+        public Texture lueur;
 
         Image(Texture texture, int ancreX, int ancreY) {
+            this(texture, null, ancreX, ancreY);
+        }
+
+        Image(Texture texture, Texture hauteurs, int ancreX, int ancreY) {
             this.texture = texture;
+            this.hauteurs = hauteurs;
             this.ancreX = ancreX;
             this.ancreY = ancreY;
         }
@@ -156,8 +169,20 @@ public class Batiments {
 
     public static class Rendu {
         public int[] pixels;
+        /** Lot L1 : la hauteur (m) de chaque pixel, au soleil ; null à la lumière d'atelier. */
+        public float[] hauteurs;
+        /** Lot L7 : les pixels de vitre (on les allume la nuit) ; null sans vitre. */
+        public boolean[] vitres;
+        /**
+         * Lot L9 : les pixels à l'ombre du bâtiment lui-même (débord du toit, cheminée, appentis, tonneaux, tour…), au soleil ;
+         * le masque d'Ombres, posé au sol, ne sait pas ce qui flotte (un débord au-dessus d'un mur). Null à la lumière d'atelier.
+         */
+        public boolean[] propres;
         public int largeur, hauteur, ancreX, ancreY;
     }
+
+    /** Lot L7 : le halo des fenêtres déborde de LUEUR_MARGE pixels ; flou de LUEUR_RAYON pixels (deux passes de boîte). */
+    public static final int LUEUR_MARGE = 13, LUEUR_RAYON = 6;
 
     private static class Matiere {
         final int rangee;
@@ -207,22 +232,95 @@ public class Batiments {
         for (int r = 0; r < RANGEES; r++) System.arraycopy(palette[r], 0, this.palette[r], 0, 8);
     }
 
+    // ------------------------------------------------------------ Lot L1 : la lumière du soleil
+
+    /** La lumière, en crans : SEAUX_AZIMUT autour, et de CRAN_HAUTEUR en CRAN_HAUTEUR degrés de haut. */
+    private static final int SEAUX_AZIMUT = 16;
+    /** Au soleil : la clarté d'une face à l'ombre, et ce qu'ajoute le soleil de face (en part de l'étendue de la matière). */
+    private static final double MODELE_FOND = 0.38, MODELE_SOLEIL = 0.42;
+    private static final double CRAN_HAUTEUR = 12.0;
+    private volatile double[] soleil;
+    private volatile int seau = -1;
+    /** Pour chaque plan, la clé de sa dernière image : on la montre tant que celle de la nouvelle lumière n'est pas prête. */
+    private final Map<Long, Long> dernieres = new HashMap<>();
+
+    /**
+     * Lot L1 : la lumière du soleil dans le repère de l'écran (x à droite, y en haut, z vers nous), ou null pour la lumière
+     * d'atelier (du haut à gauche, avec l'ombre peinte au sol). Elle est arrondie à un cran : les images se refont quand le
+     * soleil a tourné d'un cran (16 directions, 12° de hauteur).
+     */
+    public void eclairer(double[] l) {
+        if (l == null) {
+            seau = -1;
+            soleil = null;
+            return;
+        }
+        double az = Math.atan2(l[2], l[0]), el = Math.asin(Math.max(-1.0, Math.min(1.0, l[1])));
+        int a = Math.floorMod((int) Math.round(az / (2.0 * Math.PI / SEAUX_AZIMUT)), SEAUX_AZIMUT);
+        int e = (int) Math.max(1, Math.min(7, Math.round(Math.toDegrees(el) / CRAN_HAUTEUR)));
+        int s = a * 8 + e;
+        if (s == seau) return;
+        double aq = a * 2.0 * Math.PI / SEAUX_AZIMUT, eq = Math.toRadians(e * CRAN_HAUTEUR);
+        soleil = new double[] { Math.cos(eq) * Math.cos(aq), Math.sin(eq), Math.cos(eq) * Math.sin(aq) };
+        seau = s;
+    }
+
+    /** Lot L12 : quand le soleil change de cran, la nouvelle image d'un bâtiment remplace l'ancienne en FONDU secondes. */
+    static final float FONDU = 1.2f;
+    /** Pour chaque plan qui change d'image : la clé de l'ancienne et le début du fondu (nanosecondes). */
+    private final Map<Long, long[]> fondus = new HashMap<>();
+
+    /** Montre cette image pour ce plan ; si elle en remplace une autre, le fondu commence. */
+    private void montrer(Plan plan, long graine) {
+        Long avant = dernieres.put(plan.cle(), graine);
+        if (avant != null && avant != graine && cache.containsKey(avant)) fondus.put(plan.cle(), new long[] { avant, System.nanoTime() });
+    }
+
+    /** Lot L12 : l'image que la nouvelle remplace (à dessiner dessous), ou null si aucun fondu n'est en cours. */
+    public Image ancienne(Plan plan) {
+        long[] f = fondus.get(plan.cle());
+        if (f == null) return null;
+        Image im = (System.nanoTime() - f[1]) / 1e9 < FONDU ? cache.get(f[0]) : null;
+        if (im == null) fondus.remove(plan.cle());
+        return im;
+    }
+
+    /** Lot L12 : où en est le fondu (0 : l'ancienne image, 1 : la nouvelle). */
+    public float fondu(Plan plan) {
+        long[] f = fondus.get(plan.cle());
+        if (f == null) return 1f;
+        float k = (float) ((System.nanoTime() - f[1]) / 1e9 / FONDU);
+        return Math.max(0f, Math.min(1f, k * k * (3f - 2f * k)));
+    }
+
+    private Image precedente(Plan plan) {
+        Long k = dernieres.get(plan.cle());
+        return k == null ? null : cache.get(k);
+    }
+
     public Image image(Plan plan) {
-        long graine = plan.cle();
+        int s = seau;
+        double[] lumiere = soleil;
+        if (s < 0) lumiere = null;
+        long graine = plan.cle() + (s + 1) * 0x632BE59BD9B4E019L;
         Image im = cache.get(graine);
-        if (im != null) return im;
+        if (im != null) {
+            montrer(plan, graine);
+            return im;
+        }
         Future<Rendu> travail = enCours.get(graine);
         if (travail == null) {
-            enCours.put(graine, ouvrier.submit(() -> ateliers.get().peindre(plan)));
-            return null;
+            final double[] l = lumiere;
+            enCours.put(graine, ouvrier.submit(() -> ateliers.get().peindre(plan, l)));
+            return precedente(plan);
         }
-        if (!travail.isDone()) return null;
+        if (!travail.isDone()) return precedente(plan);
         long frame = Gdx.graphics.getFrameId();
         if (frame != imageCourante) {
             imageCourante = frame;
             envois = 0;
         }
-        if (envois >= ENVOIS_PAR_IMAGE) return null;
+        if (envois >= ENVOIS_PAR_IMAGE) return precedente(plan);
         envois++;
         enCours.remove(graine);
         Rendu r;
@@ -243,11 +341,30 @@ public class Batiments {
         Texture t = new Texture(p);
         t.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
         p.dispose();
-        im = new Image(t, r.ancreX, r.ancreY);
+        Texture th = null;
+        if (r.hauteurs != null) {
+            Pixmap q = new Pixmap(r.largeur, r.hauteur, Pixmap.Format.RGBA8888);
+            ByteBuffer o = q.getPixels();
+            for (int k = 0; k < r.hauteurs.length; k++) {
+                o.put(k * 4, (byte) Math.max(0, Math.min(255, Math.round(r.hauteurs[k] * 10f))));
+                o.put(k * 4 + 1, (byte) (r.vitres != null && r.vitres[k] ? 255 : 0));
+                o.put(k * 4 + 2, (byte) (r.propres != null && r.propres[k] ? 255 : 0));
+                o.put(k * 4 + 3, (byte) 255);
+            }
+            th = new Texture(q);
+            th.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
+            q.dispose();
+        }
+        im = new Image(t, th, r.ancreX, r.ancreY);
+        if (th != null && r.vitres != null) im.lueur = lueur(r);
         cache.put(graine, im);
+        montrer(plan, graine);
         if (cache.size() > CACHE_MAX) {
             Iterator<Map.Entry<Long, Image>> it = cache.entrySet().iterator();
-            it.next().getValue().texture.dispose();
+            Image vieille = it.next().getValue();
+            vieille.texture.dispose();
+            if (vieille.hauteurs != null) vieille.hauteurs.dispose();
+            if (vieille.lueur != null) vieille.lueur.dispose();
             it.remove();
         }
         return im;
@@ -486,6 +603,13 @@ public class Batiments {
     private Matiere sombre;
 
     public Rendu peindre(Plan p) {
+        return peindre(p, null);
+    }
+
+    /** soleil : la lumière dans le repère de l'écran (Lot L1) ; null : la lumière d'atelier et l'ombre peinte au sol. */
+    public Rendu peindre(Plan p, double[] soleil) {
+        final boolean auSoleil = soleil != null;
+        final double[] LUMIERE = auSoleil ? soleil : Batiments.LUMIERE;
         long graine = p.graine;
         Random r = new Random(graine ^ 0x6C8E9CF570932BD5L);
         solides.clear();
@@ -508,6 +632,8 @@ public class Batiments {
             double lz = (k & 4) == 0 ? mn[2] : mx[2];
             double[] w = versMonde(lx, ly, lz, cy, sy);
             if ((k & 8) != 0) {
+                // Lot L1 : au soleil, l'ombre au sol est tracée à part (Ombres) : l'image n'a pas à la contenir.
+                if (auSoleil) continue;
                 double t = Math.min(portee, ly / LUMIERE[1]);
                 w[0] -= LUMIERE[0] * t;
                 w[1] = 0.0;
@@ -533,6 +659,10 @@ public class Batiments {
         int[] qui = new int[n];
         int[] rangees = new int[n];
         boolean[] ombre = new boolean[n];
+        float[] hauts = auSoleil ? new float[n] : null;
+        boolean[] vitres = auSoleil ? new boolean[n] : null;
+        boolean[] propres = auSoleil ? new boolean[n] : null;
+        boolean vitre = false;
         double[] hit = new double[3];
         double[] ro = new double[3];
         int[] face = new int[1];
@@ -554,7 +684,7 @@ public class Batiments {
                 }
                 qui[k] = gagnant;
                 if (gagnant < 0) {
-                    if (rd[1] < 0) {
+                    if (!auSoleil && rd[1] < 0) {
                         double t = -o[1] / rd[1];
                         ro[0] = o[0] + rd[0] * t;
                         ro[1] = 0.0;
@@ -570,9 +700,14 @@ public class Batiments {
                 hit[0] = o[0] + rd[0] * meilleur;
                 hit[1] = o[1] + rd[1] * meilleur;
                 hit[2] = o[2] + rd[2] * meilleur;
+                if (hauts != null) hauts[k] = (float) Math.max(0.0, hit[1]);
                 Matiere m = troue ? sombre : nl[1] > 0.95 && s.dessus != null ? s.dessus : s.m;
+                if (vitres != null && !troue && m.motif == VITRE) vitre = vitres[k] = true;
                 double lambert = nl[0] * lumiere[0] + nl[1] * lumiere[1] + nl[2] * lumiere[2];
-                double v = m.base + m.etendue * (0.7 * lambert + 0.2) + m.eclat * Math.pow(Math.max(0.0, lambert), 6.0);
+                // Lot L1 : au soleil, l'image ne garde qu'un modelé doux (le côté tourné vers le soleil un peu plus clair) ; les
+                // ombres (celles d'autrui et la sienne : murs, faîte, tour) viennent du masque d'Ombres, comme sur le sol.
+                double v = auSoleil ? m.base + m.etendue * (MODELE_FOND + MODELE_SOLEIL * Math.max(0.0, lambert)) + m.eclat * Math.pow(Math.max(0.0, lambert), 6.0)
+                        : m.base + m.etendue * (0.7 * lambert + 0.2) + m.eclat * Math.pow(Math.max(0.0, lambert), 6.0);
                 int rangee = m.rangee;
                 double[] motif = motif(m, nl, hit, graine, p);
                 v += motif[0];
@@ -585,7 +720,10 @@ public class Batiments {
                 v += (hasard(graine, i * 7 + gagnant * 131, j * 3) - 0.5) * 0.3;
                 v -= Math.max(0.0, 0.4 - hit[1]) * 1.6;
                 if (Math.abs(nl[1]) < 0.3 && hit[1] < p.murs && hit[1] > p.murs - 0.35 && m.motif != VITRE) v -= 0.9;
-                if (m != sombre && dansOmbre(hit, lumiere, gagnant)) v -= 1.6;
+                if (!auSoleil && m != sombre && dansOmbre(hit, lumiere, gagnant)) v -= 1.6;
+                // Lot L9 : au soleil, l'ombre propre n'assombrit pas l'image : elle va dans la texture des hauteurs (bleu), et le
+                // shader la mêle à celle du masque (la plus forte des deux, jamais l'une sur l'autre).
+                if (propres != null && m != sombre && dansOmbre(hit, lumiere, gagnant)) propres[k] = true;
                 indice[k] = v;
                 rangees[k] = rangee;
             }
@@ -621,6 +759,8 @@ public class Batiments {
                 else if (j > 0 && qui[k - largeur] >= 0) voisin = k - largeur;
                 else if (j < hauteur - 1 && qui[k + largeur] >= 0) voisin = k + largeur;
                 if (voisin < 0) continue;
+                if (hauts != null) hauts[k] = hauts[voisin];
+                if (propres != null) propres[k] = propres[voisin];
                 int c = palette[rangees[voisin]][0];
                 int rr = (int) (((c >> 16) & 255) * 0.5), gg = (int) (((c >> 8) & 255) * 0.5), bb = (int) ((c & 255) * 0.5);
                 fini[k] = (rr << 24) | (gg << 16) | (bb << 8) | 255;
@@ -628,11 +768,56 @@ public class Batiments {
         }
         Rendu rendu = new Rendu();
         rendu.pixels = fini;
+        rendu.hauteurs = hauts;
+        rendu.vitres = vitre ? vitres : null;
+        rendu.propres = propres;
         rendu.largeur = largeur;
         rendu.hauteur = hauteur;
         rendu.ancreX = (int) Math.round(-minX / METRES_PIXEL);
         rendu.ancreY = (int) Math.round(hauteur - maxY / METRES_PIXEL);
         return rendu;
+    }
+
+    /** Lot L7 : le halo des vitres, flouté (deux passes de boîte de LUEUR_RAYON), dans une image plus large de LUEUR_MARGE. */
+    private static Texture lueur(Rendu r) {
+        int m = LUEUR_MARGE, l = r.largeur + 2 * m, h = r.hauteur + 2 * m;
+        float[] a = new float[l * h], b = new float[l * h];
+        for (int j = 0; j < r.hauteur; j++)
+            for (int i = 0; i < r.largeur; i++) if (r.vitres[j * r.largeur + i]) a[(j + m) * l + i + m] = 1f;
+        for (int passe = 0; passe < 2; passe++) {
+            flouLigne(a, b, l, h, LUEUR_RAYON, true);
+            flouLigne(b, a, l, h, LUEUR_RAYON, false);
+        }
+        float max = 0f;
+        for (float v : a) max = Math.max(max, v);
+        if (max <= 0f) return null;
+        Pixmap q = new Pixmap(l, h, Pixmap.Format.RGBA8888);
+        ByteBuffer o = q.getPixels();
+        for (int k = 0; k < a.length; k++) {
+            int v = Math.round(Math.min(1f, a[k] / max * 1.6f) * 255f);
+            o.put(k * 4, (byte) 255);
+            o.put(k * 4 + 1, (byte) 255);
+            o.put(k * 4 + 2, (byte) 255);
+            o.put(k * 4 + 3, (byte) v);
+        }
+        Texture t = new Texture(q);
+        t.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
+        q.dispose();
+        return t;
+    }
+
+    private static void flouLigne(float[] de, float[] vers, int l, int h, int r, boolean horizontal) {
+        int n = horizontal ? l : h, lignes = horizontal ? h : l;
+        for (int y = 0; y < lignes; y++) {
+            float somme = 0f;
+            for (int x = -r; x <= r; x++) if (x >= 0 && x < n) somme += de[horizontal ? y * l + x : x * l + y];
+            for (int x = 0; x < n; x++) {
+                vers[horizontal ? y * l + x : x * l + y] = somme / (2 * r + 1);
+                int sort = x - r, entre = x + r + 1;
+                if (sort >= 0) somme -= de[horizontal ? y * l + sort : sort * l + y];
+                if (entre < n) somme += de[horizontal ? y * l + entre : entre * l + y];
+            }
+        }
     }
 
     private boolean dansOmbre(double[] p, double[] lumiere) {
@@ -1097,26 +1282,6 @@ public class Batiments {
         solides.add(s);
     }
 
-    private void roue(double x, double yc, double zc, double rayon, Matiere m) {
-        Solide s = new Solide();
-        s.n = new double[10][];
-        s.d = new double[10];
-        s.n[0] = new double[] { 1, 0, 0 };
-        s.d[0] = x + 0.18;
-        s.n[1] = new double[] { -1, 0, 0 };
-        s.d[1] = -(x - 0.18);
-        double apotheme = rayon * Math.cos(Math.PI / 8.0);
-        for (int k = 0; k < 8; k++) {
-            double t = Math.PI / 8.0 + k * Math.PI / 4.0, cy = Math.cos(t), sz = Math.sin(t);
-            s.n[2 + k] = new double[] { 0, cy, sz };
-            s.d[2 + k] = apotheme + cy * yc + sz * zc;
-        }
-        borner(s, x - 0.18, x + 0.18, yc - rayon, yc + rayon, zc - rayon, zc + rayon);
-        s.m = m;
-        solides.add(s);
-        octogone(x + 0.2, zc, 0.18, yc - 0.18, yc + 0.18, sombre);
-    }
-
     private double[][] trous(Plan p, Random r, double dx, double dz) {
         if (p.usure < 0.45) return null;
         int n = 1 + (int) ((p.usure - 0.45) * 6.0);
@@ -1329,6 +1494,22 @@ public class Batiments {
                 double a = balance[pas], b = balance[(pas + 2) % PAS_LOUP];
                 double[][] pattes = { { 0.3, -0.1, a }, { 0.3, 0.1, b }, { -0.35, -0.1, b }, { -0.35, 0.1, a } };
                 for (double[] q : pattes) boite(q[0] + q[2] - 0.045, q[0] + q[2] + 0.045, 0.0, 0.44, q[1] - 0.045, q[1] + 0.045, poil);
+                break;
+            }
+            case TRAIT: {
+                // Une flèche (hampe claire, pointe de fer, empennage) ou un javelot (plus long, plus épais), couché, la pointe vers +x.
+                Matiere hampe = new Matiere(9, 1.8, 2.6, 0.2, UNI);
+                Matiere pointe = new Matiere(5, 2.4, 3.0, 0.5, UNI);
+                Matiere plume = new Matiere(3, 2.8, 3.0, 0.0, UNI);
+                double yt = TRAIT_HAUTEUR;
+                if (p.phase == 0) {
+                    boite(-0.38, 0.3, yt - 0.025, yt + 0.025, -0.025, 0.025, hampe);
+                    boite(0.3, 0.4, yt - 0.035, yt + 0.035, -0.035, 0.035, pointe);
+                    boite(-0.4, -0.26, yt - 0.06, yt + 0.06, -0.012, 0.012, plume);
+                } else {
+                    boite(-0.7, 0.55, yt - 0.035, yt + 0.035, -0.035, 0.035, hampe);
+                    boite(0.55, 0.72, yt - 0.05, yt + 0.05, -0.05, 0.05, pointe);
+                }
                 break;
             }
             case AILES: {

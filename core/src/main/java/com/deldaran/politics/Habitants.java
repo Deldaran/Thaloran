@@ -64,6 +64,256 @@ public class Habitants {
 
     public final List<Villageois> tous = new ArrayList<>();
 
+    // ================================================================ Lot J3 : le travail des champs
+
+    /** Le moment de l'année (0 à 1 ; l'hiver à partir de HIVER, quand les bêtes sont à l'étable) et les bêtes des prés : l'écran les donne. */
+    public float annee;
+    public Betes betes;
+    public static final float HIVER = 0.84f;
+    /** Les rangs d'un champ sont à PAS_RANG m l'un de l'autre ; on laisse BORD m au bord ; on laboure et sème à VITESSE_SILLON m/s. */
+    static final double PAS_RANG = 1.2, BORD = 1.0, VITESSE_SILLON = 0.35;
+    /** Celui qui travaille à la main avance de AVANCE_MIN à AVANCE_MAX m le long du rang entre deux reprises. */
+    static final double AVANCE_MIN = 1.5, AVANCE_MAX = 3.0;
+    /** Le berger se tient de GARDE_MIN à GARDE_MAX m du milieu du troupeau ; à FLANC m du flanc de la bête qu'il trait ou tond. */
+    static final double GARDE_MIN = 4.0, GARDE_MAX = 8.0, FLANC = 0.85;
+    private static final String[] LABOUR = { "labourer" }, SEMIS = { "semer" }, SARCLAGE = { "desherber" }, MOISSON = { "moissonner", "faucher" },
+            BATTAGE = { "ramasser_sol", "battre_ble", "battre_ble" }, POTAGER = { "arroser", "desherber" }, RECOLTE = { "cueillir", "cueillir", "desherber" },
+            VERGER_ETE = { "desherber", "arroser" }, VERGER_AUTOMNE = { "cueillir" }, VERGER_FIN = { "ramasser_sol", "desherber" }, FENAISON = { "faucher" },
+            GARDE = { "garder_troupeau" }, TONTE = { "tondre" }, TRAITE = { "traire" }, NOURRIR = { "nourrir_betes" };
+
+    /**
+     * La tâche aux champs selon la sorte du champ et le moment de l'année ; troupeau : la sorte des bêtes du pré (-1 sans).
+     * Le blé : labour, semailles, sarclage, moisson, battage, labour d'automne. Le potager : labour, semis, arrosage, cueillette.
+     * Le verger : entretien puis cueillette. Le pré : garde, tonte au printemps, traite, foin. L'hiver : rien (null).
+     */
+    static String[] tacheChamp(int sorte, float y, int troupeau, java.util.Random r) {
+        if (y >= HIVER) return null;
+        switch (sorte) {
+            case Villages.PRE:
+                if (y >= 0.33f && y < 0.48f && r.nextFloat() < 0.5f) return FENAISON;
+                if (troupeau == Peintre.MOUTON && y >= 0.08f && y < 0.30f && r.nextFloat() < 0.6f) return TONTE;
+                if (troupeau == Peintre.VACHE && r.nextFloat() < 0.45f) return TRAITE;
+                if (troupeau >= 0 && r.nextFloat() < 0.25f) return NOURRIR;
+                return GARDE;
+            case Villages.LEGUMES:
+                return y < 0.08f ? LABOUR : y < 0.14f ? SEMIS : y < 0.45f ? POTAGER : y < 0.74f ? RECOLTE : LABOUR;
+            case Villages.VERGER:
+                return y < 0.50f ? VERGER_ETE : y < 0.75f ? VERGER_AUTOMNE : VERGER_FIN;
+            default:
+                return y < 0.06f ? LABOUR : y < 0.12f ? SEMIS : y < 0.47f ? SARCLAGE : y < 0.56f ? MOISSON : y < 0.68f ? BATTAGE : LABOUR;
+        }
+    }
+
+    /**
+     * Le champ d'un foyer (indice dans v.champs), -1 s'il n'y en a pas : un pré pour un berger ; un champ, un potager ou un verger
+     * sinon. Tout le foyer travaille le même ; on le tire de la maison, il ne change pas.
+     */
+    static int champDe(Villages.Village v, int maison, int terre) {
+        float[] c = v.champs;
+        boolean berger = terre == com.deldaran.politics.histoire.Gens.BERGER;
+        int n = 0;
+        for (int k = 0; k + Villages.CHAMP <= c.length; k += Villages.CHAMP) if (convient((int) c[k + 6], berger) && !v.auJoueur(k)) n++;
+        if (n == 0) return berger ? champDe(v, maison, com.deldaran.politics.histoire.Gens.CULTIVE) : -1;
+        int choix = (int) Long.remainderUnsigned(melanger(v.ville * 7919L + maison * 104729L + terre), n);
+        for (int k = 0; k + Villages.CHAMP <= c.length; k += Villages.CHAMP) {
+            if (!convient((int) c[k + 6], berger) || v.auJoueur(k)) continue;
+            if (choix-- == 0) return k;
+        }
+        return -1;
+    }
+
+    private static boolean convient(int sorte, boolean berger) {
+        return sorte != Villages.FRICHE && (sorte == Villages.PRE) == berger;
+    }
+
+    private static long melanger(long x) {
+        x ^= x >>> 33;
+        x *= 0xff51afd7ed558ccdL;
+        x ^= x >>> 33;
+        x *= 0xc4ceb9fe1a85ec53L;
+        return x ^ (x >>> 33);
+    }
+
+    private final double[] bete4 = new double[4], cible4 = new double[4];
+
+    /**
+     * Lot J3 : il va aux champs. La cible (mètres locaux) va dans cible[0..1], ce qu'il regarde dans cible[2..3].
+     * false s'il n'a pas de champ ou que c'est l'hiver : il travaille alors chez lui.
+     */
+    private boolean auxChamps(Villageois w, double[] cible) {
+        if (w.terre == com.deldaran.politics.histoire.Gens.AUCUNE || annee >= HIVER) return false;
+        Villages.Village v = w.village;
+        float[] c = v.champs;
+        // Lot J4 : le journalier du joueur travaille sa lanière ; les autres laissent les champs du joueur.
+        int journee = journalierDe(w);
+        if (journee >= 0 && journee != w.champ) w.champ = -1;
+        if (journee < 0 && w.champ >= 0 && v.auJoueur(w.champ)) w.champ = -1;
+        if (w.champ < 0 || w.champ + Villages.CHAMP > c.length) {
+            w.champ = journee >= 0 ? journee : champDe(v, w.maison, w.terre);
+            if (w.champ < 0) return false;
+            int k = w.champ;
+            // Où il commence : un rang et une place tirés de son id.
+            java.util.Random r = new java.util.Random(melanger(w.graine + 17L));
+            double dl = Math.max(0.0, c[k + 4] - BORD), dw = Math.max(0.0, c[k + 5] - BORD);
+            w.sillon = (r.nextDouble() * 2.0 - 1.0) * dl;
+            w.rang = Math.floor((r.nextDouble() * 2.0 - 1.0) * dw / PAS_RANG) * PAS_RANG;
+            w.sens = r.nextBoolean() ? 1 : -1;
+        }
+        int k = w.champ;
+        int troupeau = betes == null ? -1 : betes.sorte(v, k);
+        int sorte = (int) c[k + 6];
+        float moment = annee;
+        if (journee >= 0) {
+            // Ce que le champ du joueur demande : son état dit le moment du calendrier ; une friche, on la laboure.
+            float[] jc = v.joueurChamps;
+            int ij = k / Villages.CHAMP * Villages.Village.CHAMPS_JOUEUR;
+            sorte = (int) jc[ij];
+            moment = jc[ij + 1];
+            if (sorte == Villages.FRICHE) {
+                sorte = Villages.BLE;
+                moment = 0.03f;
+            }
+            troupeau = -1;
+        }
+        w.tache = tacheChamp(sorte, moment, troupeau, w.hasard);
+        if (w.tache == null) return false;
+        w.tacheMobile = w.tache == LABOUR || w.tache == SEMIS;
+        v.local(w.corps.position[0], w.corps.position[1], w.corps.position[2], local);
+        if (w.tache == TRAITE || w.tache == TONTE || w.tache == NOURRIR) {
+            // Il rejoint une bête, qui l'attend, et se met contre son flanc.
+            float duree = 70f + (float) (Math.hypot(local[0] - c[k], local[1] - c[k + 1]) / VITESSE);
+            Betes.Bete b = betes.tenir(v, k, local[0], local[1], duree, bete4);
+            if (b != null) {
+                w.bete = b;
+                double cote = w.hasard.nextBoolean() ? 1.0 : -1.0, flanc = b.sorte == Peintre.MOUTON ? FLANC * 0.8 : FLANC;
+                cible[0] = bete4[0] - bete4[3] * flanc * cote;
+                cible[1] = bete4[1] + bete4[2] * flanc * cote;
+                cible[2] = bete4[0];
+                cible[3] = bete4[1];
+                w.reste = 35f + w.hasard.nextFloat() * 25f;
+                return true;
+            }
+            w.tache = GARDE;
+        }
+        if (w.tache == GARDE && betes != null && betes.centre(v, k, bete4)) {
+            // Le berger, appuyé sur sa houlette, un peu à l'écart de son troupeau, qu'il regarde.
+            double t = w.hasard.nextDouble() * Math.PI * 2.0, r = GARDE_MIN + w.hasard.nextDouble() * (GARDE_MAX - GARDE_MIN);
+            cible[0] = bete4[0] + Math.cos(t) * r;
+            cible[1] = bete4[1] + Math.sin(t) * r;
+            cible[2] = bete4[0];
+            cible[3] = bete4[1];
+            w.reste = 30f + w.hasard.nextFloat() * 30f;
+            return true;
+        }
+        // Le long de son rang : à la main, il avance d'un pas ou deux à chaque reprise ; au labour et aux semailles, il marche (vivre).
+        if (!w.tacheMobile) avancer(w, AVANCE_MIN + w.hasard.nextDouble() * (AVANCE_MAX - AVANCE_MIN));
+        pointRang(w, w.sillon, cible);
+        pointRang(w, w.sillon + w.sens, bete4);
+        cible[2] = bete4[0];
+        cible[3] = bete4[1];
+        w.reste = w.tacheMobile ? 60f + w.hasard.nextFloat() * 40f : 15f + w.hasard.nextFloat() * 20f;
+        return true;
+    }
+
+    /**
+     * Lot J4 : si ce villageois est le journalier d'un champ du joueur, l'indice du champ (dans champs) ; -1 sinon. Pour chaque
+     * champ qui a un journalier, c'est le paysan adulte du village tiré du champ (le même tant que les habitants ne changent pas).
+     */
+    int journalierDe(Villageois w) {
+        long[] g = journaliers(w.village);
+        if (g == null) return -1;
+        for (int i = 0; i < g.length; i++) if (g[i] == w.graine && g[i] != 0L) return i * Villages.CHAMP;
+        return -1;
+    }
+
+    /** Lot J4 : par village, les champs du joueur déjà vus, le nombre d'habitants d'alors, et la graine du journalier de chaque champ. */
+    private final java.util.IdentityHashMap<Villages.Village, Object[]> journaliers = new java.util.IdentityHashMap<>();
+
+    /**
+     * Lot J4 : les journaliers du village (graine par champ, 0 : aucun), refaits quand les champs du joueur ou les habitants
+     * changent. Alors les paysans au travail que cela touche (le nouveau journalier, ceux qui étaient sur un champ du joueur)
+     * reprennent tout de suite leur choix, au lieu de finir leur tâche.
+     */
+    private long[] journaliers(Villages.Village v) {
+        float[] jc = v.joueurChamps;
+        Object[] e = journaliers.get(v);
+        if (e != null && e[0] == jc && (int) e[1] == tous.size()) return (long[]) e[2];
+        if (jc == null && e == null) return null;
+        long[] g = null;
+        if (jc != null) {
+            g = new long[jc.length / Villages.Village.CHAMPS_JOUEUR];
+            for (int i = 0; i < g.length; i++) {
+                int j = i * Villages.Village.CHAMPS_JOUEUR;
+                if (Float.isNaN(jc[j]) || jc[j + 2] < 0.5f) continue;
+                long meilleur = 0L;
+                Villageois choisi = null;
+                for (Villageois o : tous) {
+                    if (o.village != v || o.enfant || o.terre != com.deldaran.politics.histoire.Gens.CULTIVE || o.activite == Villageois.MORT) continue;
+                    long x = melanger(o.graine * 31L + i);
+                    if (choisi == null || Long.compareUnsigned(x, meilleur) < 0) {
+                        meilleur = x;
+                        choisi = o;
+                    }
+                }
+                if (choisi != null) g[i] = choisi.graine;
+            }
+        }
+        journaliers.put(v, new Object[] { jc, tous.size(), g });
+        if (jc == null) journaliers.remove(v);
+        // Ceux que cela touche repartent.
+        for (Villageois o : tous) {
+            if (o.village != v || o.activite != Villageois.TRAVAIL || o.terre == com.deldaran.politics.histoire.Gens.AUCUNE) continue;
+            int jd = -1;
+            if (g != null) for (int i = 0; i < g.length; i++) if (g[i] == o.graine && g[i] != 0L) jd = i * Villages.CHAMP;
+            boolean surJoueur = o.champ >= 0 && v.auJoueur(o.champ);
+            if ((jd >= 0 && jd != o.champ) || (jd < 0 && surJoueur)) {
+                o.champ = -1;
+                commencer(o, Villageois.TRAVAIL);
+            }
+        }
+        return g;
+    }
+
+    /** Il avance de d m le long du rang ; au bout, il passe au rang voisin et repart dans l'autre sens. */
+    private static void avancer(Villageois w, double d) {
+        float[] c = w.village.champs;
+        int k = w.champ;
+        double dl = Math.max(0.0, c[k + 4] - BORD), dw = Math.max(0.0, c[k + 5] - BORD);
+        w.sillon += w.sens * d;
+        if (Math.abs(w.sillon) <= dl) return;
+        w.sillon = Math.signum(w.sillon) * dl;
+        w.sens = -w.sens;
+        w.rang += PAS_RANG;
+        if (w.rang > dw) w.rang = -Math.floor(dw / PAS_RANG) * PAS_RANG;
+    }
+
+    /** La place (mètres locaux du village) à x m le long de son rang. */
+    private static void pointRang(Villageois w, double x, double[] ou) {
+        float[] c = w.village.champs;
+        int k = w.champ;
+        double ca = c[k + 2], sa = c[k + 3];
+        ou[0] = c[k] + ca * x - sa * w.rang;
+        ou[1] = c[k + 1] + sa * x + ca * w.rang;
+    }
+
+    /** Au labour et aux semailles : il marche le long du rang en faisant son geste, et tourne au bout. */
+    private void sillonner(Villageois w, float delta) {
+        Animations.Animation a = Animations.toutes().get(w.tache[0]);
+        if (a == null) {
+            w.tacheMobile = false;
+            return;
+        }
+        if (w.corps.animation != a) w.corps.jouer(a);
+        avancer(w, VITESSE_SILLON * delta);
+        pointRang(w, w.sillon, bete4);
+        w.village.local(w.corps.position[0], w.corps.position[1], w.corps.position[2], local);
+        double da = bete4[0] - local[0], db = bete4[1] - local[1], d = Math.hypot(da, db);
+        if (d < 1e-4) return;
+        // Au bout du rang, il rejoint le suivant sans sauter.
+        double pas = Math.min(d, VITESSE_SILLON * 2.0 * delta);
+        w.corps.deplacer(da / d * pas, db / d * pas, delta, terrain, point);
+    }
+
     /** Les gestes du métier, pour le joueur qui travaille à la main (phase « en action ») : ceux des villageois, plus les champs, les bois, la mine et le marché. */
     public static Animations.Animation[] gestesJoueur(int lieu) {
         String[] noms;
@@ -371,6 +621,11 @@ public class Habitants {
             double d = distanceLocale(v, fo.maison[i], pa, pb);
             int t = fo.travail[i] >= 0 ? fo.travail[i] : fo.etal[i];
             if (t >= 0) d = Math.min(d, distanceLocale(v, t, pa, pb));
+            // Lot J3 : celui qui travaille la terre compte aussi par son champ (hors l'hiver, où il reste chez lui).
+            if (i < fo.terre.length && fo.terre[i] != com.deldaran.politics.histoire.Gens.AUCUNE && annee < HIVER) {
+                int k = champDe(v, fo.maison[i], fo.terre[i]);
+                if (k >= 0) d = Math.min(d, Math.hypot(v.champs[k] - pa, v.champs[k + 1] - pb));
+            }
             if (fo.important[i] || prio.contains(id)) d = Math.min(d, 0.0) - 1000.0;
             score[i] = d;
         }
@@ -394,7 +649,10 @@ public class Habitants {
         // Lot I : une maison ou un travail qui change (un mariage, un apprentissage) : il y va, sans disparaître.
         for (Villageois w : presents.values()) {
             int i = indice.get(w.graine);
-            if (w.maison == fo.maison[i] && w.travail == fo.travail[i] && w.etal == fo.etal[i]) continue;
+            int terre = i < fo.terre.length ? fo.terre[i] : com.deldaran.politics.histoire.Gens.AUCUNE;
+            if (w.maison == fo.maison[i] && w.travail == fo.travail[i] && w.etal == fo.etal[i] && w.terre == terre) continue;
+            if (w.maison != fo.maison[i] || w.terre != terre) w.champ = -1;
+            w.terre = terre;
             w.maison = fo.maison[i];
             w.travail = fo.travail[i];
             w.etal = fo.etal[i];
@@ -418,6 +676,7 @@ public class Habitants {
             Villageois w = creer(v, fo.maison[i], fo.travail[i], m, fo.femme[i], fo.enfant[i], id, assembleur);
             w.nomReel = fo.nom[i];
             w.etal = fo.etal[i];
+            if (i < fo.terre.length) w.terre = fo.terre[i];
             // Lot H4 : sa bourse, son salaire, ses heures ; il paraît avec les besoins de l'heure qu'il est.
             if (i < fo.argent.length) {
                 w.important = fo.important[i];
@@ -468,6 +727,10 @@ public class Habitants {
 
     public void mettreAJour(float delta, double heure, double acceleration, Villages villages, List<Personnage> personnages, Assembleur assembleur, Terrain terrain, Personnage joueur, double cx, double cy, double cz) {
         this.terrain = terrain;
+        // Lot M1 : la mêlée (les coups en cours, les esquives, l'endurance).
+        joueurVu = joueur;
+        melee.terrain = terrain;
+        melee.avancer(delta);
         Iterator<Map.Entry<Villages.Village, List<Villageois>>> it = parVillage.entrySet().iterator();
         while (it.hasNext()) {
             Map.Entry<Villages.Village, List<Villageois>> e = it.next();
@@ -476,6 +739,7 @@ public class Habitants {
                 w.corps.arreter();
                 personnages.remove(w.corps);
                 tous.remove(w);
+                melee.oublier(w.corps);
             }
             foyersVus.remove(e.getKey());
             incarnations.remove(e.getKey());
@@ -648,6 +912,12 @@ public class Habitants {
         }
         w.activite = a;
         w.interlocuteur = null;
+        // Lot J3 : il lâche la bête qu'il tenait ; sa tâche aux champs se choisit à nouveau.
+        Betes.lacher(w.bete);
+        w.bete = null;
+        w.tache = null;
+        w.tacheMobile = false;
+        double ra = Double.NaN, rb = Double.NaN;
         Villages.Village v = w.village;
         double ma = v.portes[w.maison * 2], mb = v.portes[w.maison * 2 + 1];
         double ta = ma, tb = mb;
@@ -664,6 +934,14 @@ public class Habitants {
                 w.reste = 10f;
                 break;
             case Villageois.TRAVAIL:
+                if (w.travail < 0 && !(w.etal >= 0 && h >= ETAL_OUVERTURE && h < ETAL_FERMETURE) && auxChamps(w, cible4)) {
+                    ta = cible4[0];
+                    tb = cible4[1];
+                    ra = cible4[2];
+                    rb = cible4[3];
+                    regard = -1;
+                    break;
+                }
                 if (w.travail >= 0) {
                     ta = v.portes[w.travail * 2];
                     tb = v.portes[w.travail * 2 + 1];
@@ -733,7 +1011,8 @@ public class Habitants {
             w.regardA = autre[0];
             w.regardB = autre[1];
         } else {
-            w.regardA = Double.NaN;
+            w.regardA = ra;
+            w.regardB = rb;
         }
         w.cibleA = ta;
         w.cibleB = tb;
@@ -773,6 +1052,8 @@ public class Habitants {
     }
 
     private void vivre(Villageois w, float delta, float heures, double heure, Personnage joueur) {
+        // Lot J4 : les journaliers du joueur (refaits si ses champs ont changé).
+        if (w.village.joueurChamps != null || journaliers.containsKey(w.village)) journaliers(w.village);
         w.faim = Math.min(1f, w.faim + heures / Besoins.FAIM_HEURES * (w.dedans && w.activite == Villageois.DORMIR ? Besoins.FAIM_SOMMEIL : 1f));
         if (w.activite == Villageois.TRAVAIL && !w.enRoute) w.fatigue = Math.min(1f, w.fatigue + heures / 5f);
         else w.fatigue = Math.max(0f, w.fatigue - heures / 3f);
@@ -837,6 +1118,10 @@ public class Habitants {
         }
         if (accueillir(w, joueur, dj)) return;
         if (w.activite == Villageois.LOISIR && w.social > 0.25f && w.interlocuteur == null) chercherCompagnie(w);
+        if (w.activite == Villageois.TRAVAIL && w.tacheMobile) {
+            sillonner(w, delta);
+            return;
+        }
         w.gesteReste -= delta;
         if (w.corps.animation == null || w.gesteReste <= 0f) geste(w);
     }
@@ -989,6 +1274,9 @@ public class Habitants {
                     abandonner(w, heure);
                     return;
                 }
+                // Lot M1 : un coup, une parade ou un recul en cours : on le laisse aller au bout.
+                Melee.Combattant cw = combattantDe(w);
+                if (melee.occupe(w.corps)) return;
                 if (joueurATerre > 0f) {
                     if (w.corps.animation == null || w.corps.animation.mode == Animations.UNE_FOIS && !w.corps.animation.nom.equals("se_moquer")) {
                         jouerNom(w, "se_moquer");
@@ -1007,11 +1295,11 @@ public class Habitants {
                 }
                 if (w.corps.animation == null || w.corps.animation.mode != Animations.UNE_FOIS) regarderJoueur(w, joueur);
                 if (w.coupAttente <= 0f && w.corps.partenaire == null) {
-                    regarderJoueur(w, joueur);
-                    jouerNom(w, w.hasard.nextFloat() < 0.7f ? "coup_de_poing" : "coup_de_pied");
                     int niveau = l != null && l.rival ? l.niveau : 0;
                     w.coupAttente = Math.max(0.7f, 1.5f - 0.12f * niveau) + w.hasard.nextFloat() * 0.4f;
-                    blesserJoueur(w, joueur, (w.garde ? 0.1f : 0.07f) + 0.03f * niveau);
+                    // Lot M1 : le geste part ; le coup tombe à l'impact, si le joueur est encore là et ne pare ni n'esquive.
+                    Melee.Combattant cj = combattantJoueur(joueur);
+                    if (cj != null) melee.attaquer(cw, cj);
                 }
                 return;
             }
@@ -1131,6 +1419,10 @@ public class Habitants {
 
     public void agir(int action, Personnage joueur) {
         if (joueur == null || joueurATerre > 0f) return;
+        if (action == FRAPPER) {
+            attaquer(joueur);
+            return;
+        }
         Villageois c = cible(joueur, action == SALUER ? 5.0 : 1.9, action == EPARGNER || action == ACHEVER);
         joueur.arreter();
         if (c != null) {
@@ -1149,8 +1441,7 @@ public class Habitants {
                 }
                 return;
             case FRAPPER:
-                jouerNom(joueur, "coup_de_poing");
-                if (c != null) frapper(c);
+                // Lot M1 : passe par attaquer (la mêlée) ; ce cas ne sert plus.
                 return;
             case OFFRIR: {
                 if (c == null || c.activite >= Villageois.FUIR || c.corps.partenaire != null) {
@@ -1220,13 +1511,117 @@ public class Habitants {
         return meilleur;
     }
 
-    private void frapper(Villageois c) {
+    // ================================================================ Lot M1 : la mêlée
+
+    /** Les coups des villageois au joueur sont réduits de RIXE (on se bat au poing, sans vouloir tuer). */
+    public static final float RIXE = 0.6f;
+    private Personnage joueurVu;
+    public final Melee melee = new Melee(new Melee.Suite() {
+        @Override
+        public void autour(Melee.Combattant a, double r, List<Melee.Combattant> sortie) {
+            if (a.joueur) {
+                for (Villageois w : tous) {
+                    if (w.dedans || w.activite == Villageois.MORT || w.activite == Villageois.A_TERRE) continue;
+                    if (metres(w.corps.position, a.corps.position) < r) sortie.add(combattantDe(w));
+                }
+            } else if (joueurVu != null && joueurATerre <= 0f && metres(a.corps.position, joueurVu.position) < r) {
+                Melee.Combattant cj = combattantJoueur(joueurVu);
+                if (cj != null) sortie.add(cj);
+            }
+        }
+
+        @Override
+        public void touche(Melee.Combattant a, Melee.Combattant d, float degat) {
+            if (d.joueur) {
+                if (!(a.qui instanceof Villageois)) return;
+                blesserJoueur((Villageois) a.qui, d.corps, degat * RIXE);
+                if (joueurATerre > 0f) melee.mettre(d, Melee.HORS);
+                return;
+            }
+            if (!(d.qui instanceof Villageois)) return;
+            Villageois c = (Villageois) d.qui;
+            frapper(c, degat);
+            if (c.activite == Villageois.A_TERRE || c.activite == Villageois.MORT) melee.mettre(d, Melee.HORS);
+        }
+
+        @Override
+        public void pare(Melee.Combattant a, Melee.Combattant d, boolean parfaite, boolean brisee) {
+            // Paré par un villageois : il se fâche ; une parade parfaite du joueur étourdit l'autre un instant.
+            if (d.qui instanceof Villageois && !parfaite) ((Villageois) d.qui).corps.montrer("colere", 1.5f);
+            if (a.qui instanceof Villageois && parfaite) ((Villageois) a.qui).corps.montrer("etoiles", 1.2f);
+        }
+    });
+
+    /** Le combattant d'un villageois (camp 1, mené par l'ordinateur) : sa force et son adresse viennent de son rang. */
+    Melee.Combattant combattantDe(Villageois w) {
+        Melee.Combattant c = melee.de(w.corps);
+        if (c.qui == null) {
+            c.qui = w;
+            c.camp = 1;
+            c.ia = true;
+        }
+        Relations.Lien l = w.lien;
+        int niveau = l != null && l.rival ? l.niveau : 0;
+        c.force = w.enfant ? 8f : w.garde ? 28f : 16f + 3f * niveau;
+        c.adresse = w.enfant ? 0f : w.garde ? 0.55f : l != null && l.rival ? Math.min(0.7f, 0.2f + 0.08f * niveau) : 0.12f;
+        if (c.etat == Melee.HORS && w.activite != Villageois.A_TERRE && w.activite != Villageois.MORT) melee.mettre(c, Melee.REPOS);
+        return c;
+    }
+
+    /** Le combattant du joueur (camp 0) ; l'écran l'arme (Melee.armer). null s'il est à terre. */
+    public Melee.Combattant combattantJoueur(Personnage joueur) {
+        if (joueur == null) return null;
+        Melee.Combattant c = melee.de(joueur);
+        c.joueur = true;
+        c.camp = 0;
+        if (c.etat == Melee.HORS && joueurATerre <= 0f) melee.mettre(c, Melee.REPOS);
+        return joueurATerre > 0f ? null : c;
+    }
+
+    /**
+     * Le joueur frappe (F ou clic gauche) : il se tourne vers l'adversaire le plus proche à moins de VISEE m (ceux qui se battent
+     * contre lui d'abord), et le geste part ; le coup tombe à l'impact.
+     */
+    public void attaquer(Personnage joueur) {
+        Melee.Combattant cj = combattantJoueur(joueur);
+        if (cj == null) return;
+        Villageois vise = null;
+        double d = VISEE;
+        for (Villageois w : tous) {
+            if (w.dedans || w.activite == Villageois.MORT || w.activite == Villageois.A_TERRE) continue;
+            double e = metres(w.corps.position, joueur.position) - (w.activite == Villageois.COMBATTRE || w.activite == Villageois.TRAQUER ? 1.0 : 0.0);
+            if (e < d) {
+                d = e;
+                vise = w;
+            }
+        }
+        melee.attaquer(cj, vise != null ? combattantDe(vise) : null);
+    }
+
+    /** Lot M1 : le joueur se tourne vers un adversaire à moins de VISEE m quand il frappe. */
+    public static final double VISEE = 2.6;
+
+    /** Le joueur tient sa garde (clic droit) ou la lâche. */
+    public void garde(Personnage joueur, boolean tenir) {
+        Melee.Combattant cj = combattantJoueur(joueur);
+        if (cj == null) return;
+        if (tenir != (cj.etat == Melee.PARADE)) melee.parer(cj, tenir);
+    }
+
+    /** Le joueur esquive (Ctrl) vers (est, nord), ou en arrière. */
+    public void esquiver(Personnage joueur, double est, double nord) {
+        Melee.Combattant cj = combattantJoueur(joueur);
+        if (cj != null) melee.esquiver(cj, est, nord);
+    }
+
+    private void frapper(Villageois c, float coup) {
         if (c.activite == Villageois.A_TERRE || c.activite == Villageois.MORT) return;
         finirDiscussion(c);
         relations.retenir(c, Relations.COUP, jour());
         temoins(c, Relations.TEMOIN_COUP);
         Relations.Lien l = c.lien;
-        float degat = c.enfant ? 0.5f : 0.34f / (1f + 0.3f * Math.max(0, (l.rival ? l.niveau : 1) - 1));
+        // Lot M1 : le coup vient de la mêlée (arme, forces, armure) ; un rival endurci encaisse mieux, un enfant tombe vite.
+        float degat = c.enfant ? Math.max(0.5f, coup) : coup / (1f + 0.3f * Math.max(0, (l.rival ? l.niveau : 1) - 1));
         c.sante -= degat;
         if (c.sante <= 0f) {
             aTerre(c);
@@ -1432,7 +1827,7 @@ public class Habitants {
         Villages.Village v = w.village;
         switch (w.activite) {
             case Villageois.REVEIL: noms = REVEIL; break;
-            case Villageois.TRAVAIL: noms = w.travail >= 0 ? GESTES[v.metiers[w.travail]] : w.etal >= 0 && w.lieu == w.etal ? ETAL : DOMESTIQUE; break;
+            case Villageois.TRAVAIL: noms = w.tache != null ? w.tache : w.travail >= 0 ? GESTES[v.metiers[w.travail]] : w.etal >= 0 && w.lieu == w.etal ? ETAL : DOMESTIQUE; break;
             case Villageois.MANGER: noms = w.lieu < 0 || w.lieu == w.maison ? REPAS_MAISON : REPAS; break;
             case Villageois.LOISIR: noms = LOISIRS; break;
             case Villageois.JOUER: noms = JEUX; break;
@@ -1543,6 +1938,8 @@ public class Habitants {
             w.reste = 5f;
             return;
         }
+        // Lot J3 : aux champs, le chemin peut être long : la tâche dure encore un moment une fois arrivé.
+        if (w.tache != null) w.reste = Math.max(w.reste, (w.tacheMobile ? 50f : 15f) + w.hasard.nextFloat() * 20f);
         w.gesteReste = 0f;
     }
 }

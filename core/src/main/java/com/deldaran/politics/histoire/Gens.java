@@ -213,7 +213,12 @@ public final class Gens {
         public boolean[] ouvrier = new boolean[0];
         /** Lot I1 : la famille du joueur qui vit chez lui (son conjoint s'ils vivent ensemble, ses enfants non mariés). */
         public boolean[] famille = new boolean[0];
+        /** Lot J3 : qui travaille la terre de ses mains : AUCUNE, CULTIVE (aux champs), BERGER (aux bêtes). */
+        public int[] terre = new int[0];
     }
+
+    /** Lot J3 : les sortes de travail de la terre (Foyers.terre). */
+    public static final int AUCUNE = 0, CULTIVE = 1, BERGER = 2;
 
     /** Lot H4 : le salaire horaire (cuivre) : SALAIRE_BASE, plus la compétence du métier divisée par SALAIRE_COMPETENCE. */
     public static final float SALAIRE_BASE = 0.6f, SALAIRE_COMPETENCE = 200f;
@@ -273,6 +278,7 @@ public final class Gens {
         r.vieux = new boolean[n];
         r.ouvrier = new boolean[n];
         r.famille = new boolean[n];
+        r.terre = new int[n];
         Map<Integer, Integer> indice = new HashMap<>();
         for (int i = 0; i < n; i++) indice.put(places.get(i), i);
         java.util.Set<Long> proches = new java.util.HashSet<>();
@@ -325,6 +331,8 @@ public final class Gens {
                 occupes[r.travail[i]]++;
             } else if (lieu == Biens.MARCHE) marchands.add(i);
             else sansEmploi.add(i);
+            // Lot J3 : sans atelier ni étal (on le reprend plus bas s'il en reçoit un), il va aux champs ou aux bêtes.
+            if (lieu == Biens.CHAMPS && r.travail[i] < 0) r.terre[i] = Emplois.berger(ville, id) ? BERGER : CULTIVE;
         }
         // Les étals : les marchands de la place d'abord, puis des adultes sans emploi.
         sansEmploi.sort(java.util.Comparator.comparingLong(i -> Travail.melanger(r.id[i])));
@@ -334,7 +342,11 @@ public final class Gens {
             else sansEmploi.add(i);
         }
         int libre = 0;
-        while (e < etals.size() && libre < sansEmploi.size()) r.etal[sansEmploi.get(libre++)] = etals.get(e++);
+        while (e < etals.size() && libre < sansEmploi.size()) {
+            int i = sansEmploi.get(libre++);
+            r.etal[i] = etals.get(e++);
+            r.terre[i] = AUCUNE;
+        }
         // Les bâtiments où personne ne travaille : la caserne et le château en veulent trois, les autres un.
         for (Map.Entry<Integer, java.util.List<Integer>> b : batiments.entrySet()) {
             int m = b.getKey() >= JOUEUR ? b.getKey() - JOUEUR : b.getKey();
@@ -343,6 +355,7 @@ public final class Gens {
                 while (voulus-- > 0 && b.getKey() < JOUEUR && libre < sansEmploi.size()) {
                     int i = sansEmploi.get(libre++);
                     r.travail[i] = k;
+                    r.terre[i] = AUCUNE;
                     r.debut[i] = Quotidien.ouverture(m);
                     r.fin[i] = Quotidien.fermeture(m);
                 }
@@ -418,7 +431,7 @@ public final class Gens {
         int lieu = Emplois.lieu(j, p, x.ville, x.id);
         int debut = Quotidien.ouverture(lieu), fin = Quotidien.fermeture(lieu);
         int lever = Math.max(3, Math.min(8, debut - 1));
-        return " Ses journées : debout vers " + lever + " h, " + il + " " + Emplois.phrase(lieu, Travail.melanger(x.id)) + " de " + debut + " h à " + fin + " h, " + repas
+        return " Ses journées : debout vers " + lever + " h, " + il + " " + Emplois.phrase(lieu, Emplois.graine(x.ville, x.id)) + " de " + debut + " h à " + fin + " h, " + repas
                 + " et " + soir + ".";
     }
 

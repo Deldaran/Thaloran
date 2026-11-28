@@ -28,6 +28,7 @@ public class Assembleur {
 
     private static final String[] NOMS = { "chapeaux", "hauts", "bas", "bottes", "coiffures", "barbes", "capes", "epaules", "bras", "cou" };
     private static final String[] MATERIAUX = { "body", "cloth", "metal", "hair" };
+    @SuppressWarnings("unused") // les calques, nommés un à un
     private static final int PEAU = 0, TISSU = 1, METAL = 2, CHEVEUX = 3;
     /** Corps exportés : humain, elfe, orc, nain (homme puis femme), indexés par espèce, puis les enfants dans le même ordre. */
     private static final int[] CORPS = new int[Peuple.NOMBRE];

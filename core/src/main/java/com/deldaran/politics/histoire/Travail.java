@@ -563,18 +563,9 @@ public final class Travail {
         return travailler(lieu, JOURNALIER, heures);
     }
 
-    private Joueur.Scene attendre(float heures, String texte) {
-        j.passer(heures);
-        reposer();
-        fatigue = Math.max(0f, fatigue - heures * REPOS_HEURE);
-        reposDepuis = j.maintenant();
-        j.enregistrer();
-        return accueil(texte);
-    }
-
     /** Ce qu'a donné un moment de travail. */
     private static final class Seance {
-        int evenement = RIEN, paye, du, gagnes;
+        int evenement = RIEN, paye, du;
         float jours, fait;
         /** Ce qui s'est passé (accident, client…), une phrase par événement. */
         final StringBuilder recit = new StringBuilder();
@@ -637,7 +628,7 @@ public final class Travail {
         a.caisse -= s.paye;
         f.argent += s.paye;
         if (contrat) arrieres = s.du - s.paye;
-        s.gagnes = f.apprendre(comp, heures * APPRENTISSAGE * (r == APPRENTI ? 1.5f : 1f));
+        f.apprendre(comp, heures * APPRENTISSAGE * (r == APPRENTI ? 1.5f : 1f));
         if (physique(lieu)) f.apprendre(Fiche.ATHLETISME, heures * 0.3f);
         fatigue = Math.min(100f, fatigue + heures * parHeure());
         j.destin().signaler(Destin.TRAVAIL, -1, heures);

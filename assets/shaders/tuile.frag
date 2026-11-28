@@ -46,7 +46,9 @@ varying vec3 v_direction;
 
 const float TEXELS = 256.0;
 const float LARGEUR = 258.0;
-const vec2 LUMIERE = vec2(-0.70710678, 0.70710678);
+// Lot L1 : la lumière du relief vient du soleil (dans le repère du cadre) ; la nuit, du haut à gauche.
+uniform vec2 u_lumiere;
+#define LUMIERE u_lumiere
 const float RELIEF = 6.0;
 const float TAU = 6.2831853;
 const float HOULE = 0.15;
@@ -411,7 +413,8 @@ void main() {
             vec2 sens = vec2(cos(angle), sin(angle));
             float le = dot(pos, sens);
             float tr = dot(pos, vec2(-sens.y, sens.x));
-            float an = fract(u_annee + (variante - 0.5) * 0.08);
+            // Lot J4 : un champ du joueur porte son propre moment (rouge : 1 + 254 × moment), selon ce qu'il y a fait.
+            float an = champ.r > 0.002 ? (champ.r * 255.0 - 1.0) / 254.0 : fract(u_annee + (variante - 0.5) * 0.08);
             float fin = clamp((0.32 - u_metresPixel) / 0.12, 0.0, 1.0);
             vec2 r = vec2(-1.0);
             if (sorte < 0.5) r = cereale(an, le, tr, n, p, g, fin);

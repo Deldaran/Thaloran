@@ -4,6 +4,8 @@ precision highp float;
 
 uniform sampler2D u_texture;
 uniform float u_masque;
+// Lot L1 : 1 la tache d'ombre sous l'arbre, 0 rien (le soleil jette alors l'ombre portée).
+uniform float u_ombreSol;
 uniform sampler2D u_palette;
 uniform vec2 u_taille;
 uniform vec2 u_quad;
@@ -16,7 +18,9 @@ uniform float u_neige;
 varying vec4 v_color;
 varying vec2 v_texCoords;
 
-const vec3 LUMIERE = vec3(-0.62, 0.68, 0.38);
+// Lot L1 : la lumière vient du soleil (x à droite, y en haut de l'écran, z vers nous) ; la nuit, du haut à gauche.
+uniform vec3 u_lumiere;
+#define LUMIERE u_lumiere
 const float FEUILLE = 0.1;
 const float BRIN = 0.035;
 const float ESPACE = 0.5;
@@ -264,7 +268,7 @@ void main() {
         c = rocher(p, rayon, graine, q);
     }
     if (c.a == 0.0) {
-        if (u_masque < 0.5 && ombre(p, rayon) > 0.0 && bayer4(q) < 0.5) {
+        if (u_masque < 0.5 && ombre(p, rayon) > 0.0 && bayer4(q) < 0.5 * u_ombreSol) {
             gl_FragColor = vec4(0.0, 0.0, 0.0, 0.28);
             return;
         }

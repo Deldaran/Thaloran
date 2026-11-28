@@ -34,7 +34,6 @@ public class RenduTuiles {
     private static final double PERIODE_MAREE = 180.0;
     private static final double CYCLE = 3600.0;
     public static final double ANGLE_CAMERA = Math.toRadians(30.0);
-    private static final double INCLINAISON = Math.cos(ANGLE_CAMERA) / Math.sin(ANGLE_CAMERA);
     public static final double ECRASEMENT = Math.sin(ANGLE_CAMERA);
     public static final double ROTATION = Math.toRadians(45.0);
     private static final int MARGE = 1024;
@@ -62,7 +61,6 @@ public class RenduTuiles {
     private final SpriteBatch couvreur = new SpriteBatch();
     private final ShaderProgram surface;
     private FrameBuffer cadreSurface;
-    private final Terrain.Point point = new Terrain.Point();
     private FrameBuffer cadreHauteurs, vue;
     private Mesh bande;
     private int rangeesBande, largeurVue, hauteurVue;
@@ -90,6 +88,12 @@ public class RenduTuiles {
     private int largeurCadre, hauteurCadre;
     private int largeurMax, hauteurMax;
     private double echelle;
+    /** Lot L1 : où le cadre de vue est posé à l'écran (coin bas gauche, taille d'un de ses pixels) et sa taille en pixels. */
+    public float vueX, vueY, vueEchelle;
+    /** Lot L1 : la direction du soleil (sphère unité) ; null : la lumière d'atelier, du haut à gauche. */
+    public double[] soleil;
+    private final float[] lumiereSol = new float[2];
+    public int vueLargeur, vueHauteur;
     private int niveauGrain;
 
     private float glisseX, glisseY;
@@ -248,6 +252,8 @@ public class RenduTuiles {
         }
         shader.setUniformi("u_champs", 6);
         shader.setUniformf("u_annee", annee);
+        lumiereSol();
+        shader.setUniformf("u_lumiere", lumiereSol[0], lumiereSol[1]);
 
         aTracer.clear();
         for (int face = 0; face < Cube.FACES; face++) {
@@ -294,6 +300,7 @@ public class RenduTuiles {
             surface.setUniformf("u_actif", 1f);
             surface.setUniformf("u_mouille", mouille);
             surface.setUniformf("u_neigeSol", neigeSol);
+            surface.setUniformf("u_lumiere", lumiereSol[0], lumiereSol[1]);
             couvreur.draw(sol, 0f, 0f, largeurCadre, hauteurCadre);
             couvreur.end();
             cadreSurface.end();
@@ -349,6 +356,11 @@ public class RenduTuiles {
         float y0 = hauteur / 2f - (glisseY * k + hauteurVue / 2f + 0.25f + (float) fractionReference) * e;
         pinceau.draw(rendu, x0, y0, largeurVue * e, hauteurVue * e, 0, 0, largeurVue, hauteurVue, false, true);
         pinceau.end();
+        vueX = x0;
+        vueY = y0;
+        vueEchelle = e;
+        vueLargeur = largeurVue;
+        vueHauteur = hauteurVue;
 
     }
 
@@ -528,6 +540,33 @@ public class RenduTuiles {
             somme += (float) (poids * point.altitude);
         }
         return somme;
+    }
+
+    /** Lot L1 : d'où vient la lumière sur le relief, dans le repère du cadre : le soleil s'il est levé, sinon le haut à gauche. */
+    private void lumiereSol() {
+        lumiereSol[0] = -0.70710678f;
+        lumiereSol[1] = 0.70710678f;
+        if (soleil == null) return;
+        double haut = soleil[0] * centre[0] + soleil[1] * centre[1] + soleil[2] * centre[2];
+        double e = soleil[0] * estVue[0] + soleil[1] * estVue[1] + soleil[2] * estVue[2];
+        double n = soleil[0] * nordVue[0] + soleil[1] * nordVue[1] + soleil[2] * nordVue[2];
+        double l = Math.hypot(e, n);
+        if (haut <= 0.02 || l < 1e-6) return;
+        lumiereSol[0] = (float) (e / l);
+        lumiereSol[1] = (float) (n / l);
+    }
+
+    /** Lot L1 : l'altitude du sol (mètres), avec le micro-relief et les rues aplanies, comme decalage(x, y, z, altitude). */
+    public double solMetres(double x, double y, double z) {
+        float altitude = altitudeSol(x, y, z);
+        double sol = altitude + MicroRelief.hauteur(x, y, z, altitude, terrain.hauteurPlaines) / 1000.0;
+        if (rues != null) sol = rues.aplanir(x, y, z, Math.max(sol * 1000.0, 0.0)) / 1000.0;
+        return Math.max(sol * 1000.0, 0.0);
+    }
+
+    /** Lot L1 : de combien de pixels le sol monte à l'écran pour un mètre d'altitude. */
+    public double pixelsAltitude() {
+        return reliefVue * echelle;
     }
 
     public float decalage(double altitude) {

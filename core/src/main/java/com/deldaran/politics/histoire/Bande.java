@@ -1,6 +1,5 @@
 package com.deldaran.politics.histoire;
 
-import com.deldaran.politics.Metiers;
 import com.deldaran.politics.Relations;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
@@ -244,7 +243,6 @@ public final class Bande {
     private Joueur.Scene argument(Rencontre r, int arg) {
         float score = score(r, arg);
         float[] m = motivations(r);
-        String il = r.femme ? "elle" : "il";
         if (score < SEUIL) {
             Integer deja = refus.get(r.graine);
             int jour = j.jourMaintenant(), rates = deja != null && deja / 8 == jour ? deja % 8 + 1 : 1;

@@ -21,6 +21,9 @@ public class Personnage {
     public float profondeur;
     public float dirEst, dirNord = -1f;
     public int dernierPas = -1;
+    /** Lot K5 : le dernier pas et la dernière image d'animation qui ont fait du bruit (pour ne sonner qu'une fois). */
+    public int pasSonne = -1, imageSonnee = -1;
+    public Animations.Animation animationSonnee;
     public static final float PROFONDEUR_MAX = 0.9f;
     private float marche;
     public Animations.Animation animation;
@@ -125,13 +128,18 @@ public class Personnage {
         if (longueur < 1e-9) return;
         dirEst = (float) (estMetres / longueur);
         dirNord = (float) (nordMetres / longueur);
+        direction = directionEcran(estMetres, nordMetres);
+    }
+
+    /** La direction à l'écran (BAS, HAUT… parmi 8) d'un mouvement vers l'est et le nord, selon la rotation de la vue. */
+    public static int directionEcran(double estMetres, double nordMetres) {
         double cr = Math.cos(rotationVue), sr = Math.sin(rotationVue);
         double ve = cr * estMetres - sr * nordMetres, vn = sr * estMetres + cr * nordMetres;
         double ae = Math.abs(ve), an = Math.abs(vn);
-        if (ae > an * 2.0) direction = ve > 0 ? DROITE : GAUCHE;
-        else if (an > ae * 2.0) direction = vn > 0 ? HAUT : BAS;
-        else if (vn > 0) direction = ve > 0 ? HAUT_DROITE : HAUT_GAUCHE;
-        else direction = ve > 0 ? BAS_DROITE : BAS_GAUCHE;
+        if (ae > an * 2.0) return ve > 0 ? DROITE : GAUCHE;
+        if (an > ae * 2.0) return vn > 0 ? HAUT : BAS;
+        if (vn > 0) return ve > 0 ? HAUT_DROITE : HAUT_GAUCHE;
+        return ve > 0 ? BAS_DROITE : BAS_GAUCHE;
     }
 
     public Tenue tenue() {

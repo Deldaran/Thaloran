@@ -13,7 +13,6 @@ import java.util.Random;
 import java.util.function.Supplier;
 
 public final class Creation {
-    private static final int PAGE = 8;
     private static final int[] AGES = { 20, 30, 40, 50 };
     private static final int AUCUNE = Integer.MIN_VALUE;
 
@@ -132,6 +131,7 @@ public final class Creation {
         }
     }
 
+    @SuppressWarnings("unused") // la liste des origines, nommées une à une
     private static final int PAYSANS = 0, BUCHERONS = 1, MINEURS = 2, PECHEURS = 3, FORGERONS = 4, MENUISIERS = 5, TISSERANDS = 6, POTIERS = 7, TANNEURS = 8,
             BOULANGERS = 9, BOUCHERS = 10, MEUNIERS = 11, AUBERGISTES = 12, MARCHANDS = 13, SOLDATS = 14, LETTRES = 15, NOBLES = 16, HORS_LA_LOI = 17, ORPHELIN = 18;
     /** Lot G4 : le métier d'un père ou d'une mère (masculin, féminin), dans l'ordre des ORIGINES ; null pour l'orphelin. */
@@ -191,6 +191,7 @@ public final class Creation {
             new Effet().c(Fiche.DISCRETION, 15).c(Fiche.ELOQUENCE, 15).c(Fiche.SURVIE, 5))
     };
 
+    @SuppressWarnings("unused") // la liste des jeunesses, nommées une à une
     private static final int MILICE = 0, MERCENAIRE = 1, CARAVANIER = 2, COMPAGNON = 3, ETUDES = 4, BRIGAND = 5, MARIN = 6, TERRE = 7, VAGABOND = 8;
     private static final String[] VOIES = { "La milice de la ville", "Une compagnie de mercenaires", "Les caravanes", "Compagnon dans un atelier", "Les études",
             "Brigand dans les bois", "Marin ou pêcheur", "Rester travailler la terre", "Vagabond" };
@@ -475,16 +476,8 @@ public final class Creation {
         return ("AEIOUYaeiouyÉ".indexOf(nom.charAt(0)) >= 0 ? "d'" : "de ") + nom;
     }
 
-    private static String a(String nom) {
-        return "à " + nom;
-    }
-
     private String e() {
         return b.f.e();
-    }
-
-    private String il() {
-        return b.f.femme() ? "elle" : "il";
     }
 
     private String tu(String masculin, String feminin) {
@@ -921,7 +914,6 @@ public final class Creation {
     }
 
     private Scene orphelin() {
-        Random r = hasard(3);
         int sac = sacPendant(b.f.naissance, Math.min(p.annee, b.f.naissance + ans(6)));
         Scene s = scene("Ta famille", "Tu n'as jamais connu tes parents. Comment as-tu grandi ?", this::orphelin);
         option(s, "Recueilli" + e() + " par le temple : on t'a appris à prier et à te taire", this::orphelin, () -> {
@@ -1195,7 +1187,10 @@ public final class Creation {
 
     private static final class Maitre {
         final String libelle, phrase, avecNom, metierNom;
-        final int competence, metier;
+        final int competence;
+        /** Le bâtiment du maître (Metiers), -1 sans atelier. */
+        @SuppressWarnings("unused")
+        final int metier;
 
         Maitre(String libelle, String phrase, String avecNom, String metierNom, int competence, int metier) {
             this.libelle = libelle;

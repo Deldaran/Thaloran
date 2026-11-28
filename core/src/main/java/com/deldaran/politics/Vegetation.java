@@ -29,9 +29,10 @@ public class Vegetation {
     private static final int CASE_H = 148;
     private static final int ANCRE = 9;
     private static final int ANCRE_PERSONNAGE = 2;
-    private static final int ANCRE_MAISON = 2;
     private static final int MAISON = 1 << 20;
     private static final int FEU = 1 << 26;
+    /** Lot J2 : une bête du pré (sorte BETE + son rang dans betes.visibles). */
+    private static final int BETE = 1 << 25;
     private static final float QUAD_L = 10f, QUAD_H = 15f, ANCRE_ARBRE = 1f;
     public static final int VARIANTES = 4;
     private static final int PAS_ECRAN = 48;
@@ -79,6 +80,23 @@ public class Vegetation {
     private Batiments batiments;
     private Villages villages;
     public Incendies incendies;
+    /** Lot J2 : les bêtes aux prés (null : aucune). */
+    public Betes betes;
+    /** Lot L1 : les ombres portées ; la direction du soleil (sphère unité, null : pas de soleil) et le ciel couvert (0 à 1). */
+    public final Ombres ombres = new Ombres();
+    /** Lot L1 : la pente du sol sous chaque personnage et chaque bête (x, y, z où on l'a mesurée, pente est, nord, image). */
+    private final Map<Object, double[]> pentes = new HashMap<>();
+    private float recoit = -1f, piedCourant;
+    private Texture hauteursCourantes;
+    private RenduTuiles tuilesCourantes;
+    private final float[] lumiereArbres = { -0.62f, 0.68f, 0.38f };
+    /** Lot L3 : d'où vient le soleil dans l'image d'un sprite (x à droite, y vers le bas), la force du reflet et sa couleur. */
+    private final float[] soleilSprite = { -0.7f, -0.7f };
+    public static final float REFLET = 0.85f;
+    public static final float[] REFLET_COULEUR = { 1.28f, 1.18f, 1.0f };
+    public double[] soleil;
+    public float couvert;
+    public int betesManquantes;
     private float feuB, feuE, feuL;
 
     public Vegetation(Terrain terrain) {
@@ -204,6 +222,7 @@ public class Vegetation {
         parcellesManquantes = 0;
         personnagesManquants = 0;
         maisonsManquantes = 0;
+        betesManquantes = 0;
         if (incendies != null) incendies.masquer();
         if (metresEcran > METRES_ECRAN_MAX) return;
         image++;
@@ -274,6 +293,22 @@ public class Vegetation {
             ordre[n] = ((long) (100000 - (int) sy + (p.hauteurPortee > 0.0 ? 1 : 0)) << 32) | n;
             n++;
         }
+        if (betes != null) {
+            for (int k = 0; k < betes.visibles.size(); k++) {
+                Betes.Bete b = betes.visibles.get(k);
+                double x = b.position[0], y = b.position[1], z = b.position[2];
+                if (x * centre[0] + y * centre[1] + z * centre[2] <= 0.0) continue;
+                float sx = (float) (largeur / 2.0 + (x * est[0] + y * est[1] + z * est[2]) * rayon);
+                float sy = (float) (hauteur / 2.0 + (x * nord[0] + y * nord[1] + z * nord[2]) * rayon * ecrasement);
+                if (sx < -400 || sx > largeur + 400 || sy < -800 || sy > hauteur + 400) continue;
+                if (n == xs.length) agrandirTableaux();
+                xs[n] = sx;
+                ys[n] = sy + tuiles.decalage(x, y, z, tuiles.altitudeSol(x, y, z));
+                sortes[n] = BETE + k;
+                ordre[n] = ((long) (100000 - (int) sy) << 32) | n;
+                n++;
+            }
+        }
         for (int k = 0; k < villages.nombre; k++) {
             double x = villages.x[k], y = villages.y[k], z = villages.z[k];
             if (x * centre[0] + y * centre[1] + z * centre[2] <= 0.0) continue;
@@ -305,6 +340,15 @@ public class Vegetation {
         }
         Arrays.sort(ordre, 0, n);
 
+        // Lot L1 : les ombres portées, sur le sol, avant les sprites.
+        tuilesCourantes = tuiles;
+        ombres.preparer(centre, est, nord, rayon, ecrasement, soleil, couvert, tuiles.pixelsAltitude());
+        eclairer(batiments);
+        if (ombres.force() > 0f || Ombres.occlusion) {
+            for (int i = 0; i < n; i++) ombre(i, personnages, villages);
+            ombres.dessiner(tuiles.vueX, tuiles.vueY, tuiles.vueEchelle, tuiles.vueLargeur, tuiles.vueHauteur, largeur, hauteur);
+        }
+
         float e = (float) (METRES_SPRITE / metresEcran);
         echelleSprite = e;
         this.metresEcran = metresEcran;
@@ -329,6 +373,161 @@ public class Vegetation {
         if (rangJoueur >= 0) silhouette(rangJoueur, n);
         pinceau.end();
         oublier();
+    }
+
+    /** Lot L7 : la lumière des bâtiments la nuit (repère de leur image), haute et de biais. */
+    private static final double[] LUNE = { -0.45, 0.8, 0.4 };
+
+    /** Lot L1 : la hauteur d'un mouton, d'une vache, d'un cheval, d'un âne (m), pour son ombre. */
+    private static final double[] HAUTEUR_BETE = { 0.9, 1.45, 1.65, 1.25 };
+
+    /**
+     * Lot L1 : la lumière du soleil pour les bâtiments (repère de leur image : x à droite, y en haut, z vers nous) et pour les
+     * arbres (x à droite, y en haut de l'écran, z vers nous). La nuit, la lumière d'atelier, du haut à gauche.
+     */
+    private void eclairer(Batiments batiments) {
+        double haut = soleil == null ? -1.0 : soleil[0] * centre[0] + soleil[1] * centre[1] + soleil[2] * centre[2];
+        if (soleil == null || haut <= 0.02 || !Ombres.actif) {
+            // Lot L7 : la nuit (avec les ombres actives), une lune douce du haut à gauche, sans ombre au sol : les images gardent
+            // leurs hauteurs et leurs vitres, qui s'allument.
+            batiments.eclairer(Ombres.actif && soleil != null ? LUNE : null);
+            peintre.eclairer(null);
+            lumiereArbres[0] = -0.62f;
+            lumiereArbres[1] = 0.68f;
+            lumiereArbres[2] = 0.38f;
+            return;
+        }
+        double e = soleil[0] * est[0] + soleil[1] * est[1] + soleil[2] * est[2];
+        double n = soleil[0] * nord[0] + soleil[1] * nord[1] + soleil[2] * nord[2];
+        double l = Math.sqrt(e * e + haut * haut + n * n);
+        double[] lumiereImage = { e / l, haut / l, -n / l };
+        batiments.eclairer(lumiereImage);
+        // Lot L8 : les personnages et les bêtes, peints au cran de lumière du soleil (de gauche ou de droite, haut ou bas).
+        peintre.eclairer(lumiereImage);
+        double ci = Math.cos(RenduTuiles.ANGLE_CAMERA), si = Math.sin(RenduTuiles.ANGLE_CAMERA);
+        lumiereArbres[0] = (float) (e / l);
+        lumiereArbres[1] = (float) ((haut * ci + n * si) / l);
+        lumiereArbres[2] = (float) ((haut * si - n * ci) / l);
+        double ls = Math.hypot(lumiereArbres[0], lumiereArbres[1]);
+        if (ls > 1e-6) {
+            soleilSprite[0] = (float) (lumiereArbres[0] / ls);
+            soleilSprite[1] = (float) (-lumiereArbres[1] / ls);
+        }
+    }
+
+    /** Lot L1 : la pente du sol (m par m vers l'est et le nord) sous cette chose ; mesurée de nouveau quand elle a bougé d'un mètre. */
+    private double[] pente(Object cle, double[] pos) {
+        double[] g = pentes.get(cle);
+        if (g != null && (Math.abs(g[0] - pos[0]) + Math.abs(g[1] - pos[1]) + Math.abs(g[2] - pos[2])) * RAYON_METRES < 1.0) {
+            g[5] = image;
+            return g;
+        }
+        if (g == null) {
+            g = new double[6];
+            pentes.put(cle, g);
+        }
+        double x = pos[0], y = pos[1], z = pos[2];
+        double ex = -y, ey = x, l = Math.sqrt(ex * ex + ey * ey);
+        ex /= l;
+        ey /= l;
+        double nx = -z * ey, ny = z * ex, nz = x * ey - y * ex;
+        double d = PAS_PENTE / RAYON_METRES;
+        double h0 = tuilesCourantes.solMetres(x, y, z);
+        double he = tuilesCourantes.solMetres(x + ex * d, y + ey * d, z);
+        double hn = tuilesCourantes.solMetres(x + nx * d, y + ny * d, z + nz * d);
+        g[0] = x;
+        g[1] = y;
+        g[2] = z;
+        g[3] = Math.max(-PENTE_MAX, Math.min(PENTE_MAX, (he - h0) / PAS_PENTE));
+        g[4] = Math.max(-PENTE_MAX, Math.min(PENTE_MAX, (hn - h0) / PAS_PENTE));
+        g[5] = image;
+        if (pentes.size() > 400) pentes.values().removeIf(v -> v[5] < image - 120);
+        return g;
+    }
+
+    /** Lot L1 : on mesure la pente sur PAS_PENTE m ; on la borne à PENTE_MAX (une falaise n'est pas une pente). */
+    private static final double PAS_PENTE = 1.5, PENTE_MAX = 1.2;
+
+    /**
+     * Lot L1 : ce que reçoit le sprite suivant : 0 rien, 1 un corps debout (pied : son pied à l'écran), 2 un bâtiment (la hauteur
+     * de chaque pixel dans hauteurs). On ne vide le pinceau que si cela change.
+     */
+    /** Lot L1 : les sprites reçoivent-ils les ombres (pour comparer). */
+    public static boolean recevoirOmbres = true;
+
+    /** Lot L7 : les lumières de la nuit (FirstScreen la donne) ; la force des fenêtres du dernier bâtiment dessiné. */
+    Lueurs lueurs;
+    private float fenetresCourantes = -1f;
+
+    private void recevoir(float mode, float pied, Texture hauteurs) {
+        if (!recevoirOmbres) mode = 0f;
+        if (mode == recoit && pied == piedCourant && hauteurs == hauteursCourantes) return;
+        pinceau.flush();
+        agrandir.setUniformf("u_recoit", mode);
+        agrandir.setUniformf("u_pied", pied);
+        if (hauteurs != null && hauteurs != hauteursCourantes) {
+            hauteurs.bind(3);
+            Gdx.gl.glActiveTexture(com.badlogic.gdx.graphics.GL20.GL_TEXTURE0);
+        }
+        recoit = mode;
+        piedCourant = pied;
+        hauteursCourantes = hauteurs;
+    }
+
+    /** Lot L1 : le masque des ombres et ses réglages, pour vegetation.frag (le shader des sprites doit être en place). */
+    private void reglerOmbres() {
+        Texture m = ombres.masque();
+        if (m != null) {
+            m.bind(2);
+            Gdx.gl.glActiveTexture(com.badlogic.gdx.graphics.GL20.GL_TEXTURE0);
+        }
+        agrandir.setUniformi("u_ombres", 2);
+        agrandir.setUniformi("u_hauteurs", 3);
+        agrandir.setUniformf("u_ombreCadre", ombres.cadre[0], ombres.cadre[1], Math.max(1f, ombres.cadre[2]), Math.max(1f, ombres.cadre[3]));
+        agrandir.setUniformf("u_ombreForce", m != null ? ombres.force() : 0f);
+        float[] t = ombres.teinte();
+        agrandir.setUniformf("u_ombreTeinte", t[0], t[1], t[2]);
+        ombres.nuagesDans(agrandir, 4);
+        // Lot L3 : le reflet du soleil sur le bord des corps.
+        float reflet = m != null ? REFLET * Math.min(1f, ombres.force() / Ombres.FORCE) : 0f;
+        agrandir.setUniformf("u_reflet", reflet);
+        agrandir.setUniformf("u_soleilEcran", soleilSprite[0], soleilSprite[1]);
+        agrandir.setUniformf("u_refletCouleur", REFLET_COULEUR[0], REFLET_COULEUR[1], REFLET_COULEUR[2]);
+        agrandir.setUniformf("u_ombreMax", Ombres.HAUTEUR_MAX);
+        agrandir.setUniformf("u_ombrePenombre", Ombres.PENOMBRE);
+        agrandir.setUniformf("u_metresEcran", (float) metresEcran);
+        agrandir.setUniformf("u_cosInclinaison", (float) Math.cos(RenduTuiles.ANGLE_CAMERA));
+        agrandir.setUniformf("u_recoit", 0f);
+        recoit = 0f;
+        piedCourant = 0f;
+        hauteursCourantes = null;
+    }
+
+    /** Lot L1 : l'ombre de la chose i (arbre, personnage, bête, bâtiment), au pied (xs, ys). */
+    private void ombre(int i, List<Personnage> personnages, Villages villages) {
+        int sorte = sortes[i];
+        if (sorte >= FEU) return;
+        if (sorte >= BETE) {
+            Betes.Bete b = betes.visibles.get(sorte - BETE);
+            double[] g = pente(b, b.position);
+            ombres.corps(xs[i], ys[i], HAUTEUR_BETE[b.sorte], Betes.RAYON[b.sorte] * 1.15, g[3], g[4]);
+            return;
+        }
+        if (sorte >= MAISON) {
+            ombres.maison(xs[i], ys[i], villages.plans[sorte - MAISON]);
+            return;
+        }
+        if (sorte >= 0) {
+            // La graine de l'arbre, comme le shader la lit dans la couleur (voir tracer).
+            float graine = ((int) (phases[i] * 65536f) & 255) + 1f + (sorte % VARIANTES) * 256f;
+            ombres.arbre(xs[i], ys[i], sorte / VARIANTES, graine);
+            return;
+        }
+        Personnage p = personnages.get(-1 - sorte);
+        if (p.profondeur > 0f) return;
+        double h = (p.apparence != null && p.apparence.enfant ? 1.2 : 1.75) + Math.max(0.0, p.hauteurPortee);
+        double[] g = pente(p, p.position);
+        ombres.corps(xs[i], ys[i], h, 0.24, g[3], g[4]);
     }
 
     private int brule(int sorte, double x, double y, double z) {
@@ -373,6 +572,7 @@ public class Vegetation {
         Flammes flammes = incendies.front.flammes;
         Texture palette = flammes.palette();
         if (palette == null) return;
+        recevoir(0f, 0f, null);
         if (palette != courante || feuB != 0f || feuE != 0f || feuL != 0f) {
             pinceau.flush();
             agrandir.setUniformf("u_echelle", flammes.cote());
@@ -393,6 +593,10 @@ public class Vegetation {
             if (!seconde) tracerFeu(i, sorte - FEU);
             return;
         }
+        if (sorte >= BETE) {
+            tracerBete(i, betes.visibles.get(sorte - BETE));
+            return;
+        }
         if (sorte >= 0 && sorte < MAISON) {
             if (!modeArbres) {
                 pinceau.setShader(arbres);
@@ -407,6 +611,9 @@ public class Vegetation {
                 arbres.setUniformf("u_vent", vent);
                 arbres.setUniformf("u_neige", neige);
                 arbres.setUniformf("u_masque", masque);
+                // Lot L1 : la tache d'ombre peinte sous l'arbre s'efface quand le soleil jette la vraie.
+                arbres.setUniformf("u_ombreSol", Math.max(0f, 1f - ombres.force() / 0.35f));
+                arbres.setUniformf("u_lumiere", lumiereArbres[0], lumiereArbres[1], lumiereArbres[2]);
                 modeArbres = true;
             }
             pinceau.setColor(((int) (phases[i] * 65536f) & 255) / 255f, sorte / 255f, phases[i], 1f);
@@ -464,20 +671,49 @@ public class Vegetation {
             courante = texture;
         }
         if (sorte >= MAISON) {
+            recevoir(maison.hauteurs != null ? 2f : 0f, 0f, maison.hauteurs);
             int l = texture.getWidth(), h = texture.getHeight();
-            pinceau.setColor(0f, 1f / 255f, 0f, 1f);
+            // Lot L7 : la nuit, les fenêtres des maisons qui veillent s'allument (pas celles d'une maison en feu ou en ruine).
+            Batiments.Plan plan = feu == null ? villages.plans[sorte - MAISON] : null;
+            float fen = lueurs != null && maison.hauteurs != null ? lueurs.fenetres(plan) : 0f;
+            if (fen != fenetresCourantes) {
+                pinceau.flush();
+                agrandir.setUniformf("u_fenetres", fen);
+                agrandir.setUniformf("u_vitre", Lueurs.VITRE[0], Lueurs.VITRE[1], Lueurs.VITRE[2]);
+                fenetresCourantes = fen;
+            }
+            // Lot L12 : le soleil a changé de cran : l'ancienne image dessous, la nouvelle par-dessus, de plus en plus opaque.
+            float fondu = 1f;
+            Batiments.Image avant = plan != null ? batiments.ancienne(plan) : null;
+            if (avant != null && avant != maison) {
+                fondu = batiments.fondu(plan);
+                int la = avant.texture.getWidth(), ha = avant.texture.getHeight();
+                pinceau.flush();
+                agrandir.setUniformf("u_taille", la, ha);
+                agrandir.setUniformf("u_case", la, ha);
+                recevoir(avant.hauteurs != null ? 2f : 0f, 0f, avant.hauteurs);
+                pinceau.setColor(0f, 1f / 255f, 0f, 1f);
+                pinceau.draw(avant.texture, Math.round(xs[i] - avant.ancreX * ep), Math.round(ys[i] - avant.ancreY * ep), la * ep, ha * ep, 0, 0, la, ha, false, false);
+                pinceau.flush();
+                agrandir.setUniformf("u_taille", l, h);
+                agrandir.setUniformf("u_case", l, h);
+                recevoir(maison.hauteurs != null ? 2f : 0f, 0f, maison.hauteurs);
+            }
+            pinceau.setColor(0f, 1f / 255f, 0f, fondu);
             retenir(i, Math.round(xs[i] - maison.ancreX * ep), Math.round(ys[i] - maison.ancreY * ep), l * ep, h * ep);
             pinceau.draw(texture, rx[i], ry[i], l * ep, h * ep, 0, 0, l, h, false, false);
+            if (lueurs != null) lueurs.retenir(plan, maison, rx[i], ry[i], l * ep, h * ep, ep, xs[i], ys[i], metresEcran);
             return;
         }
         if (sorte < 0) {
             Personnage p = perso;
+            recevoir(1f, ys[i], null);
             int l = anim != null ? Peintre.AL : p.peint ? Peintre.L : Assembleur.L, h = anim != null ? Peintre.AH : p.peint ? Peintre.H : Assembleur.H;
             int ancre = p.peint ? Peintre.ANCRE : ANCRE_PERSONNAGE;
             int sx = anim != null ? p.imageAnimation() * l : p.peint ? (p.image() % Assembleur.PAS) * l : p.image() * l;
             int sy = anim != null ? 0 : p.peint ? p.direction * h : 0;
             int herbe = p.peint ? 0 : h;
-            if (p.peint) pinceau.setColor((-sorte * 0.618f) % 1f, 0f, p.dansHerbe && p.profondeur <= 0f ? 1f : 0.6f, 1f);
+            if (p.peint) pinceau.setColor((-sorte * 0.618f) % 1f, 0f, p.dansHerbe && p.profondeur <= 0f && p.hauteurPortee <= 0.0 ? 1f : 0.6f, 1f);
             else pinceau.setColor(0f, 0f, 0f, 1f);
             float x = Math.round(xs[i] - l / 2f * ep);
             float y = Math.round(ys[i] - ancre * ep + (float) (p.hauteurPortee / Peintre.METRES_PIXEL) * ep);
@@ -508,6 +744,37 @@ public class Vegetation {
         retenir(i, x, y, CASE_L * e, CASE_H * e);
         pinceau.setColor(phases[i], SOUPLESSE[sorte / VARIANTES], 0f, 1f);
         pinceau.draw(planche, x, y, CASE_L * e, CASE_H * e, cx, cy, CASE_L, CASE_H, false, false);
+    }
+
+    /** Lot J2 : une bête, son image prise dans sa planche (colonne : l'image ; rangée : la direction). */
+    private void tracerBete(int i, Betes.Bete b) {
+        if (modeArbres) {
+            pinceau.setShader(agrandir);
+            regler(echelleSprite);
+            courante = null;
+            modeArbres = false;
+        }
+        Texture texture = peintre.bete(b.sorte, b.pelage);
+        if (texture == null) {
+            betesManquantes++;
+            return;
+        }
+        float ep = (float) (Peintre.METRES_PIXEL / metresEcran);
+        if (texture != courante || feuB != 0f || feuE != 0f || feuL != 0f) {
+            pinceau.flush();
+            agrandir.setUniformf("u_echelle", ep);
+            agrandir.setUniformf("u_taille", texture.getWidth(), texture.getHeight());
+            agrandir.setUniformf("u_case", Peintre.BL, Peintre.BH);
+            agrandir.setUniformf("u_feu", 0f, 0f, 0f);
+            feuB = feuE = feuL = 0f;
+            courante = texture;
+        }
+        recevoir(1f, ys[i], null);
+        int l = Peintre.BL, h = Peintre.BH;
+        float x = Math.round(xs[i] - l / 2f * ep), y = Math.round(ys[i] - Peintre.ANCRE_BETE * ep);
+        retenir(i, x, y, l * ep, h * ep);
+        pinceau.setColor(0f, 0f, 0f, 1f);
+        pinceau.draw(texture, x, y, l * ep, h * ep, b.image * l, b.direction * h, l, h, false, false);
     }
 
     private void bulle(String nom, float cx, float y, float ep) {
@@ -590,6 +857,7 @@ public class Vegetation {
         feuB = feuE = feuL = 0f;
         if (ombreJoueur) agrandir.setUniformf("u_silhouette", 0.62f, 0.78f, 1f, 0.55f);
         else agrandir.setUniformf("u_silhouette", 0f, 0f, 0f, 0f);
+        reglerOmbres();
     }
 
     private void agrandirTableaux() {
@@ -732,6 +1000,7 @@ public class Vegetation {
     }
 
     public void dispose() {
+        ombres.dispose();
         ouvrier.interrupt();
         planche.dispose();
         blanc.dispose();

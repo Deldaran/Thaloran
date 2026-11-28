@@ -234,7 +234,7 @@ anim boire_riviere besoin 6 2.5 unefois
   0.3 genou_terre buste.tangage=50 bd.leve=70 bg.leve=70 bd.croise=30 bg.croise=30
   0.6 genou_terre buste.tangage=30 bd.leve=90 bd.coude=90 bg.leve=90 bg.coude=90 bd.croise=40 bg.croise=40 tete.tangage=-10
   1 genou_terre
-anim tirer_seau_puits besoin 8 2.0 boucle
+anim tirer_seau_puits besoin 8 2.0 boucle son=eau_verse@6
   0 bd.leve=100 bd.coude=30 bg.leve=60 bg.coude=40 buste.tangage=10
   0.5 bd.leve=60 bd.coude=40 bg.leve=100 bg.coude=30 buste.tangage=5
 anim se_laver_visage besoin 6 1.6 boucle
@@ -577,21 +577,21 @@ anim surprise emotion 4 0.6 tenir visage=peur bulle=question
   1 bd.leve=40 bd.coude=100 bd.tourne=40 bg.leve=40 bg.coude=100 bg.tourne=40 tete.tangage=-10 buste.tangage=-8
 
 # ---------------------------------------------------------------- travail
-anim couper_bois travail 8 1.2 boucle md=hache
+anim couper_bois travail 8 1.2 boucle md=hache son=hache@5
   0    jd.hanche=-10 jg.hanche=15 buste.tangage=-10 bd.leve=170 bd.coude=40 bg.leve=160 bg.coude=50 bd.croise=20 bg.croise=30
   0.4  jd.hanche=-10 jg.hanche=15 buste.tangage=-15 bd.leve=180 bd.coude=50 bg.leve=170 bg.coude=60 bd.croise=20 bg.croise=30
   0.6  jd.hanche=-10 jg.hanche=15 buste.tangage=35 bd.leve=60 bd.coude=10 bg.leve=55 bg.coude=15 bd.croise=25 bg.croise=35
   0.8  jd.hanche=-10 jg.hanche=15 buste.tangage=35 bd.leve=55 bd.coude=10 bg.leve=50 bg.coude=15 bd.croise=25 bg.croise=35
-anim abattre_arbre travail 8 1.2 boucle md=hache
+anim abattre_arbre travail 8 1.2 boucle md=hache son=hache@4
   0 jd.hanche=20 jg.hanche=-15 buste.lacet=-50 buste.tangage=5 bd.leve=90 bd.ecarte=50 bd.coude=30 bg.leve=80 bg.ecarte=30 bg.coude=40
   0.5 jd.hanche=20 jg.hanche=-15 buste.lacet=30 buste.tangage=15 bd.leve=80 bd.croise=40 bd.coude=10 bg.leve=75 bg.croise=50 bg.coude=20
-anim fendre_buche travail 8 1.0 boucle md=masse
+anim fendre_buche travail 8 1.0 boucle md=masse son=hache@4
   0 bd.leve=175 bd.coude=50 bg.leve=170 bg.coude=55 bd.croise=25 bg.croise=30 buste.tangage=-10
   0.5 bd.leve=45 bd.coude=5 bg.leve=40 bg.coude=10 bd.croise=25 bg.croise=35 buste.tangage=45 jd.genou=20 jg.genou=20
-anim scier_deux travail 8 1.0 boucle md=scie partenaire=scier_deux distance=1.2
+anim scier_deux travail 8 1.0 boucle md=scie partenaire=scier_deux distance=1.2 son=scie@0 son=scie@4
   0 genou_terre buste.tangage=25 bd.leve=60 bd.coude=40
   0.5 genou_terre buste.tangage=15 bd.leve=40 bd.coude=90
-anim scier travail 8 0.8 boucle md=scie
+anim scier travail 8 0.8 boucle md=scie son=scie@0 son=scie@4
   0 penche buste.tangage=40 bd.leve=60 bd.coude=40 bg.leve=50 bg.coude=40 bg.croise=40
   0.5 penche buste.tangage=40 bd.leve=40 bd.coude=90 bg.leve=50 bg.coude=40 bg.croise=40
 anim empiler_buches travail 8 2.0 boucle md=buche
@@ -626,10 +626,10 @@ anim ouvrir_vanne travail 6 1.6 unefois
   0
   0.5 bd.leve=120 bd.coude=30 bg.leve=120 bg.coude=30
   1 bd.leve=60 bd.coude=40 bg.leve=60 bg.coude=40 buste.tangage=15 corps.y=-0.05
-anim forger travail 6 0.7 boucle md=marteau mg=pince
+anim forger travail 6 0.7 boucle md=marteau mg=pince son=enclume@3
   0 jd.hanche=15 jg.hanche=-10 buste.tangage=15 bd.leve=140 bd.coude=70 bg.leve=40 bg.coude=50 bg.croise=40
   0.5 jd.hanche=15 jg.hanche=-10 buste.tangage=25 bd.leve=50 bd.coude=40 bg.leve=40 bg.coude=50 bg.croise=40
-anim actionner_soufflet travail 6 1.0 boucle
+anim actionner_soufflet travail 6 1.0 boucle son=soufflet@3
   0 bd.leve=90 bd.coude=30 bd.ecarte=15 buste.tangage=10
   0.5 bd.leve=40 bd.coude=60 bd.ecarte=15 buste.tangage=20 corps.y=-0.03
 anim attiser_feu travail 6 1.2 boucle md=pince
@@ -639,13 +639,13 @@ anim tremper_metal travail 6 2.0 unefois md=pince
   0 bd.leve=60 bd.coude=40
   0.5 penche bd.leve=50 bd.coude=10
   1 bd.leve=70 bd.coude=40
-anim ferrer_cheval travail 6 0.8 boucle md=marteau
+anim ferrer_cheval travail 6 0.8 boucle md=marteau son=marteau_bois@3
   0 penche buste.tangage=60 bd.leve=90 bd.coude=70 bg.leve=50 bg.coude=40 jd.genou=40 jg.genou=40 jd.hanche=30 jg.hanche=30
   0.5 penche buste.tangage=60 bd.leve=50 bd.coude=40 bg.leve=50 bg.coude=40 jd.genou=40 jg.genou=40 jd.hanche=30 jg.hanche=30
-anim raboter travail 6 0.9 boucle md=rabot
+anim raboter travail 6 0.9 boucle md=rabot son=scie@2
   0 buste.tangage=30 bd.leve=40 bd.coude=40 bd.croise=20 bg.leve=50 bg.coude=40 bg.croise=40 jd.hanche=20 jg.hanche=-15
   0.5 buste.tangage=40 bd.leve=70 bd.coude=10 bd.croise=20 bg.leve=75 bg.coude=10 bg.croise=40 jd.hanche=25 jg.hanche=-20
-anim clouer travail 6 0.6 boucle md=marteau
+anim clouer travail 6 0.6 boucle md=marteau son=marteau_bois@3
   0 accroupi bd.leve=100 bd.coude=80 bg.leve=50 bg.coude=20
   0.5 accroupi bd.leve=50 bd.coude=40 bg.leve=50 bg.coude=20
 anim poser_poutre travail 6 2.0 boucle md=buche
@@ -662,7 +662,7 @@ anim remuer_cuve travail 6 1.6 boucle md=baton
 anim tendre_peau travail 6 1.6 boucle md=peau
   0 bras_en_l_air bd.ecarte=30 bg.ecarte=30
   0.5 bd.leve=150 bg.leve=150 bd.ecarte=40 bg.ecarte=40 tete.tangage=-15
-anim tisser travail 6 1.0 boucle
+anim tisser travail 6 1.0 boucle son=bois_clac@3
   0 assis_chaise bd.leve=60 bd.coude=50 bg.leve=60 bg.coude=50 buste.tangage=10
   0.5 assis_chaise bd.leve=60 bd.coude=50 bd.croise=40 bg.leve=60 bg.coude=50 bg.croise=-20 buste.tangage=10 buste.lacet=10
 anim filer_rouet travail 6 1.2 boucle
@@ -681,14 +681,14 @@ anim enfourner_poterie travail 6 2.0 unefois md=pot
   0 porter_bras
   0.5 accroupi porter_bras buste.tangage=40
   1 accroupi bd.leve=80 bd.coude=10 bg.leve=80 bg.coude=10 buste.tangage=45 md=aucun
-anim decouper_viande travail 6 0.8 boucle md=couperet
+anim decouper_viande travail 6 0.8 boucle md=couperet son=coup@3
   0 buste.tangage=20 bd.leve=130 bd.coude=70 bg.leve=40 bg.coude=50 bg.croise=40
   0.5 buste.tangage=30 bd.leve=50 bd.coude=40 bg.leve=40 bg.coude=50 bg.croise=40
 anim suspendre_viande travail 6 1.6 unefois md=viande
   0 bd.leve=20 bd.coude=40
   0.6 bd.leve=170 bd.coude=10 tete.tangage=-25
   1 bd.leve=170 bd.coude=10 tete.tangage=-25 md=aucun
-anim labourer travail 8 1.4 boucle mobile md=houe
+anim labourer travail 8 1.4 boucle mobile md=houe son=pelle@4
   0 pas1 bd.leve=40 bd.coude=20 bg.leve=40 bg.coude=20 bg.croise=30 buste.tangage=25
   0.25 pas2 bd.leve=120 bd.coude=40 bg.leve=110 bg.coude=40 bg.croise=30 buste.tangage=5
   0.5 pas3 bd.leve=40 bd.coude=20 bg.leve=40 bg.coude=20 bg.croise=30 buste.tangage=25
@@ -698,16 +698,16 @@ anim semer travail 8 1.2 boucle mobile mg=sac
   0.25 pas2 bd.leve=70 bd.ecarte=60 bd.coude=10 bd.tourne=-40 bg.leve=20 bg.coude=70
   0.5 pas3 bd.leve=40 bd.coude=50 bd.croise=40 bg.leve=20 bg.coude=70
   0.75 pas4 bd.leve=70 bd.ecarte=60 bd.coude=10 bd.tourne=-40 bg.leve=20 bg.coude=70
-anim faucher travail 8 1.2 boucle md=faux
+anim faucher travail 8 1.2 boucle md=faux son=faux@2
   0 jd.hanche=15 jg.hanche=-10 buste.lacet=-60 buste.tangage=15 bd.leve=40 bd.ecarte=40 bd.coude=40 bg.leve=50 bg.coude=30
   0.5 jd.hanche=15 jg.hanche=-10 buste.lacet=50 buste.tangage=20 bd.leve=50 bd.croise=40 bd.coude=30 bg.leve=60 bg.croise=40 bg.coude=20
-anim moissonner travail 6 1.0 boucle md=faucille
+anim moissonner travail 6 1.0 boucle md=faucille son=faux@3
   0 penche buste.tangage=55 bd.leve=60 bd.ecarte=30 bg.leve=70 bg.coude=30 bg.croise=30
   0.5 penche buste.tangage=60 bd.leve=60 bd.croise=40 bg.leve=70 bg.coude=30 bg.croise=30
-anim battre_ble travail 6 0.8 boucle md=fleau
+anim battre_ble travail 6 0.8 boucle md=fleau son=bois_clac@3
   0 bd.leve=170 bd.coude=40 bg.leve=150 bg.coude=50 bg.croise=30 buste.tangage=-10
   0.5 bd.leve=60 bd.coude=10 bg.leve=50 bg.coude=20 bg.croise=30 buste.tangage=30
-anim arroser travail 6 1.6 boucle md=arrosoir
+anim arroser travail 6 1.6 boucle md=arrosoir son=eau_verse@2
   0 bd.leve=30 bd.coude=40 buste.tangage=10
   0.5 bd.leve=55 bd.coude=30 buste.tangage=20 tete.tangage=15
 anim desherber travail 6 1.2 boucle
@@ -732,7 +732,7 @@ anim tondre travail 6 0.6 boucle md=ciseaux
 anim garder_troupeau travail 4 3.0 boucle md=houlette
   0 bd.leve=30 bd.coude=60 bg.leve=20 bg.coude=50 bg.croise=30
   0.5 bd.leve=30 bd.coude=60 bg.leve=20 bg.coude=50 bg.croise=30 tete.lacet=30
-anim lancer_filet travail 8 1.6 unefois md=filet
+anim lancer_filet travail 8 1.6 unefois md=filet son=plouf@5
   0 bd.leve=20 bd.coude=40 buste.lacet=-40
   0.4 bd.leve=120 bd.ecarte=40 bd.coude=40 buste.lacet=-60 buste.tangage=-10
   0.7 bd.leve=90 bd.croise=30 bd.coude=10 buste.lacet=30 buste.tangage=15
@@ -750,20 +750,20 @@ anim vider_poisson travail 6 0.8 boucle md=couteau mg=poisson
 anim ramer travail 8 1.6 boucle md=rame
   0 assis_chaise jd.hanche=70 jg.hanche=70 buste.tangage=30 bd.leve=90 bd.coude=10 bg.leve=90 bg.coude=10 bd.croise=20 bg.croise=20
   0.5 assis_chaise jd.hanche=70 jg.hanche=70 buste.tangage=-15 bd.leve=40 bd.coude=90 bg.leve=40 bg.coude=90 bd.croise=20 bg.croise=20
-anim piocher travail 6 0.9 boucle md=pioche
+anim piocher travail 6 0.9 boucle md=pioche son=pioche@3
   0 bd.leve=170 bd.coude=40 bg.leve=160 bg.coude=50 bd.croise=20 bg.croise=30 buste.tangage=-5
   0.5 bd.leve=50 bd.coude=10 bg.leve=45 bg.coude=15 bd.croise=25 bg.croise=35 buste.tangage=40 jd.genou=20 jg.genou=20
-anim tailler_pierre travail 6 0.6 boucle md=marteau
+anim tailler_pierre travail 6 0.6 boucle md=marteau son=ciseau_pierre@3
   0 accroupi bd.leve=100 bd.coude=70 bg.leve=60 bg.coude=40 bg.croise=30
   0.5 accroupi bd.leve=60 bd.coude=50 bg.leve=60 bg.coude=40 bg.croise=30
 anim poser_pierre travail 6 1.6 unefois md=pierre
   0 porter_bras
   0.5 penche porter_bras buste.tangage=50
   1 penche buste.tangage=55 bd.leve=70 bg.leve=70 md=aucun
-anim truelle travail 6 0.8 boucle md=truelle
+anim truelle travail 6 0.8 boucle md=truelle son=pelle@3
   0 buste.tangage=25 bd.leve=50 bd.coude=50 bd.croise=20
   0.5 buste.tangage=30 bd.leve=60 bd.coude=40 bd.croise=-10
-anim pelleter travail 8 1.2 boucle md=pelle
+anim pelleter travail 8 1.2 boucle md=pelle son=pelle@0
   0 penche buste.tangage=40 bd.leve=40 bd.coude=10 bg.leve=50 bg.coude=40 bg.croise=30 jd.genou=30 jg.genou=30
   0.5 buste.tangage=10 bd.leve=100 bd.coude=30 bg.leve=90 bg.coude=50 bg.croise=30 buste.lacet=30
 anim tirer_biere travail 6 1.6 unefois md=chope
@@ -782,7 +782,7 @@ anim porter_plateau travail 8 1.0 boucle mobile md=plateau
 anim essuyer_comptoir travail 6 1.2 boucle md=linge
   0 buste.tangage=25 bd.leve=60 bd.coude=30 bd.croise=-20
   0.5 buste.tangage=25 bd.leve=60 bd.coude=30 bd.croise=40
-anim encaisser travail 6 1.2 unefois md=piece
+anim encaisser travail 6 1.2 unefois md=piece son=pieces@3
   0 bd.leve=60 bd.coude=40 bd.tourne=-40
   0.5 bd.leve=40 bd.coude=90 bd.croise=40
   1 bd.leve=20 bd.coude=40 md=aucun
@@ -795,7 +795,7 @@ anim montrer_marchandise travail 6 1.6 boucle md=pain
 anim peser travail 6 1.6 boucle md=bourse mg=bourse
   0 bd.ecarte=40 bd.leve=40 bd.coude=60 bg.ecarte=40 bg.leve=40 bg.coude=60
   0.5 bd.ecarte=40 bd.leve=45 bd.coude=60 bg.ecarte=40 bg.leve=35 bg.coude=60 tete.roulis=8
-anim compter_pieces travail 6 1.2 boucle md=piece
+anim compter_pieces travail 6 1.2 boucle md=piece son=pieces@0
   0 bd.leve=50 bd.coude=70 bd.croise=40 bg.leve=50 bg.coude=70 bg.croise=40 tete.tangage=25
   0.5 bd.leve=50 bd.coude=75 bd.croise=50 bg.leve=50 bg.coude=70 bg.croise=40 tete.tangage=25
 anim marchander travail 6 1.6 boucle
@@ -811,7 +811,7 @@ anim garde_a_vous travail 2 3.0 boucle md=lance
 anim entrainement_mannequin travail 8 1.0 boucle md=epee
   0 garde bd.leve=150 bd.coude=60
   0.5 garde bd.leve=60 bd.coude=10 bd.croise=30 buste.tangage=15 jd.hanche=35
-anim aiguiser_lame travail 6 1.0 boucle md=epee mg=pierre
+anim aiguiser_lame travail 6 1.0 boucle md=epee mg=pierre son=ciseau_pierre@3
   0 assis_chaise buste.tangage=20 bd.leve=40 bd.coude=50 bg.leve=50 bg.coude=50 bg.croise=40
   0.5 assis_chaise buste.tangage=20 bd.leve=40 bd.coude=50 bg.leve=60 bg.coude=30 bg.croise=20
 anim proclamation travail 6 2.0 boucle md=parchemin
@@ -831,7 +831,7 @@ anim benir travail 6 1.6 unefois
 anim precher travail 6 2.0 boucle md=livre
   0 bg.leve=50 bg.coude=80 bg.croise=40 bd.leve=110 bd.coude=40 bd.ecarte=20 tete.tangage=-10
   0.5 bg.leve=50 bg.coude=80 bg.croise=40 bd.leve=80 bd.coude=50 bd.ecarte=30 tete.tangage=-5
-anim sonner_cloche travail 6 1.6 boucle
+anim sonner_cloche travail 6 1.6 boucle son=cloche@3
   0 bras_en_l_air bd.croise=20 bg.croise=20 tete.tangage=-20
   0.5 bd.leve=80 bd.coude=30 bg.leve=80 bg.coude=30 buste.tangage=15 jd.genou=20 jg.genou=20 corps.y=-0.05
 anim ecrire_tableau travail 6 1.2 boucle md=baguette
@@ -843,7 +843,7 @@ anim faire_reciter travail 6 2.0 boucle md=baguette
 anim balayer travail 8 1.2 boucle md=balai
   0 bd.leve=40 bd.coude=40 bg.leve=60 bg.coude=40 bg.croise=40 buste.tangage=20 buste.lacet=-25
   0.5 bd.leve=30 bd.coude=50 bg.leve=50 bg.coude=50 bg.croise=40 buste.tangage=20 buste.lacet=25
-anim laver_linge travail 6 1.0 boucle md=linge
+anim laver_linge travail 6 1.0 boucle md=linge son=eau_verse@3
   0 a_genoux buste.tangage=40 bd.leve=60 bd.coude=20 bg.leve=60 bg.coude=20 bd.croise=20 bg.croise=20
   0.5 a_genoux buste.tangage=50 bd.leve=70 bd.coude=10 bg.leve=70 bg.coude=10 bd.croise=30 bg.croise=30
 anim etendre_linge travail 6 1.6 boucle md=linge
@@ -854,10 +854,10 @@ anim remuer_marmite travail 6 1.6 boucle md=louche
   0.25 buste.tangage=20 bd.leve=65 bd.coude=30 bd.croise=40 bg.leve=20 bg.coude=40
   0.5 buste.tangage=22 bd.leve=55 bd.coude=40 bd.croise=50 bg.leve=20 bg.coude=40
   0.75 buste.tangage=20 bd.leve=60 bd.coude=50 bd.croise=30 bg.leve=20 bg.coude=40
-anim couper_legumes travail 6 0.5 boucle md=couteau mg=carotte
+anim couper_legumes travail 6 0.5 boucle md=couteau mg=carotte son=bois_clac@3
   0 buste.tangage=20 bd.leve=60 bd.coude=50 bd.croise=30 bg.leve=50 bg.coude=60 bg.croise=40
   0.5 buste.tangage=20 bd.leve=45 bd.coude=55 bd.croise=30 bg.leve=50 bg.coude=60 bg.croise=40
-anim puiser_eau travail 6 1.6 unefois md=seau
+anim puiser_eau travail 6 1.6 unefois md=seau son=eau_verse@3
   0
   0.5 penche buste.tangage=60 bd.leve=70 bd.coude=10
   1 bd.leve=10 bd.coude=10
@@ -876,7 +876,7 @@ anim depecer travail 6 0.8 boucle md=couteau
 anim frotter_bains travail 6 0.8 boucle md=linge
   0 a_genoux buste.tangage=40 bd.leve=80 bd.coude=20 bd.croise=-20
   0.5 a_genoux buste.tangage=40 bd.leve=80 bd.coude=20 bd.croise=30
-anim verser_eau_chaude travail 6 1.6 unefois md=seau
+anim verser_eau_chaude travail 6 1.6 unefois md=seau son=eau_verse@2
   0 bd.leve=40 bd.coude=40 bg.leve=40 bg.coude=40 bg.croise=40
   0.6 bd.leve=100 bd.coude=20 bg.leve=80 bg.coude=50 bg.croise=40 buste.tangage=20
   1 bd.leve=90 bd.coude=10 bg.leve=70 bg.coude=50 bg.croise=40 buste.tangage=25
@@ -885,39 +885,40 @@ anim coudre travail 6 1.0 boucle md=aiguille mg=tissu
   0.5 assis_chaise buste.tangage=20 bd.leve=70 bd.coude=70 bd.croise=20 bg.leve=50 bg.coude=70 bg.croise=40 tete.tangage=30
 
 # ---------------------------------------------------------------- combat
-anim garde_combat combat 4 1.2 boucle md=epee
+# Lot M1 : les gestes de combat montrent l'arme et le bouclier que le personnage tient (aucun objet imposé).
+anim garde_combat combat 4 1.2 boucle
   0 garde
   0.5 garde corps.y=-0.02 buste.tangage=12
-anim garde_bouclier combat 4 1.2 boucle md=epee mg=bouclier
+anim garde_bouclier combat 4 1.2 boucle
   0 garde bg.leve=70 bg.coude=90 bg.croise=40
   0.5 garde bg.leve=70 bg.coude=90 bg.croise=40 corps.y=-0.02
-anim attaque_taille combat 6 0.6 unefois md=epee visage=colere
+anim attaque_taille combat 6 0.6 unefois visage=colere son=lame_air@3
   0 garde bd.leve=160 bd.ecarte=40 bd.coude=60
   0.4 garde bd.leve=150 bd.ecarte=40 bd.coude=70 buste.lacet=-20
   0.7 garde bd.leve=60 bd.croise=40 bd.coude=10 buste.lacet=25 buste.tangage=20 jd.hanche=35
   1 garde
-anim attaque_revers combat 6 0.6 unefois md=epee visage=colere
+anim attaque_revers combat 6 0.6 unefois visage=colere son=lame_air@3
   0 garde bd.leve=80 bd.croise=60 bd.coude=60 buste.lacet=30
   0.6 garde bd.leve=90 bd.ecarte=60 bd.coude=10 buste.lacet=-30 buste.tangage=15
   1 garde
-anim attaque_estoc combat 6 0.5 unefois md=epee visage=colere
+anim attaque_estoc combat 6 0.5 unefois visage=colere son=lame_air@2
   0 garde bd.leve=40 bd.coude=100
   0.5 garde bd.leve=90 bd.coude=0 buste.tangage=20 jd.hanche=45 jd.genou=30 jg.hanche=-25
   1 garde
-anim coup_haut combat 6 0.7 unefois md=epee visage=colere
+anim coup_haut combat 6 0.7 unefois visage=colere son=lame_air@3
   0 garde
   0.4 garde bras_en_l_air bd.croise=10 bg.croise=20 buste.tangage=-10
   0.7 garde bd.leve=70 bd.coude=10 bg.leve=65 bg.coude=20 bd.croise=20 bg.croise=30 buste.tangage=30
   1 garde
-anim coup_de_poing combat 6 0.5 unefois visage=colere
+anim coup_de_poing combat 6 0.5 unefois visage=colere son=lame_air@2
   0 garde bd.leve=40 bd.coude=130 bg.leve=60 bg.coude=120
   0.5 garde bd.leve=90 bd.coude=0 bd.croise=15 buste.lacet=25 bg.leve=60 bg.coude=120 jd.hanche=30
   1 garde bd.leve=40 bd.coude=130 bg.leve=60 bg.coude=120
-anim coup_de_pied combat 6 0.6 unefois visage=colere
+anim coup_de_pied combat 6 0.6 unefois visage=colere son=lame_air@2
   0 garde
   0.5 garde jd.hanche=90 jd.genou=10 buste.tangage=-15 bd.ecarte=40 bg.ecarte=40
   1 garde
-anim tirer_arc combat 8 1.2 unefois mg=arc
+anim tirer_arc combat 8 1.2 unefois mg=arc son=arc@6
   0 bg.leve=90 bg.coude=0 bd.leve=90 bd.coude=40 bd.croise=40 buste.lacet=-60 tete.lacet=60
   0.6 bg.leve=90 bg.coude=0 bd.leve=90 bd.coude=150 bd.ecarte=40 buste.lacet=-60 tete.lacet=60
   1 bg.leve=90 bg.coude=0 bd.leve=60 bd.coude=10 bd.ecarte=60 buste.lacet=-60 tete.lacet=60
@@ -926,11 +927,17 @@ anim lancer combat 6 0.7 unefois md=pierre
   0.4 bd.leve=170 bd.coude=90 bd.ecarte=20 buste.lacet=-40 buste.tangage=-10
   0.7 bd.leve=90 bd.coude=0 buste.lacet=30 buste.tangage=20 jd.hanche=30 md=aucun
   1 bd.leve=40 bd.coude=10 md=aucun
-anim parer combat 4 0.5 unefois md=epee
+# Lot M2 : le javelot tenu part de la main (le geste lancer sans la pierre).
+anim lancer_javelot combat 6 0.7 unefois son=lame_air@3
+  0 bd.leve=-30 bd.coude=40 buste.lacet=-30 jg.hanche=20
+  0.4 bd.leve=170 bd.coude=90 bd.ecarte=20 buste.lacet=-40 buste.tangage=-10
+  0.7 bd.leve=90 bd.coude=0 buste.lacet=30 buste.tangage=20 jd.hanche=30 md=aucun
+  1 bd.leve=40 bd.coude=10 md=aucun
+anim parer combat 4 0.5 unefois son=epee_choc@2
   0 garde
   0.5 garde bd.leve=120 bd.coude=80 bd.croise=50 buste.tangage=-5
   1 garde bd.leve=110 bd.coude=80 bd.croise=50
-anim bloquer_bouclier combat 4 0.5 tenir md=epee mg=bouclier
+anim bloquer_bouclier combat 4 0.5 tenir son=bouclier@2
   0 garde bg.leve=70 bg.coude=90 bg.croise=40
   1 garde bg.leve=90 bg.coude=80 bg.croise=55 buste.tangage=15 tete.tangage=10 corps.y=-0.04
 anim esquiver combat 6 0.5 unefois
@@ -954,7 +961,7 @@ anim etre_desarme combat 6 0.8 unefois md=epee visage=peur
   0 garde
   0.5 garde bd.leve=110 bd.ecarte=50 bd.coude=20 md=aucun
   1 bd.leve=40 bd.coude=60 md=aucun buste.tangage=-10
-anim etre_touche combat 4 0.4 unefois visage=douleur
+anim etre_touche combat 4 0.4 unefois visage=douleur son=coup@1
   0
   0.4 buste.tangage=-20 tete.tangage=-25 bd.leve=30 bg.leve=30 bd.ecarte=30 bg.ecarte=30
   1 buste.tangage=10
@@ -966,11 +973,11 @@ anim chanceler combat 8 1.2 unefois visage=douleur
 anim etourdi combat 6 1.0 boucle visage=douleur bulle=etoiles
   0 buste.roulis=8 tete.roulis=15 bd.coude=10 bg.coude=10 jd.genou=15
   0.5 buste.roulis=-8 tete.roulis=-15 jg.genou=15
-anim etre_projete combat 6 0.8 unefois visage=douleur
+anim etre_projete combat 6 0.8 unefois visage=douleur son=chute@4
   0 buste.tangage=-30 bras_en_l_air
   0.4 corps.tangage=-50 corps.y=0.4 corps.z=-0.6 bras_en_l_air
   1 allonge_dos corps.z=-1.2
-anim tomber_au_sol combat 6 0.8 tenir visage=douleur
+anim tomber_au_sol combat 6 0.8 tenir visage=douleur son=chute@5
   0
   0.3 jd.genou=40 jg.genou=40 buste.tangage=20
   0.6 a_genoux buste.tangage=30 bd.leve=30 bg.leve=30
@@ -985,7 +992,7 @@ anim se_relever combat 8 1.4 unefois visage=douleur
   0.3 a_genoux buste.tangage=60 bd.leve=80 bg.leve=80
   0.6 genou_terre bd.leve=40 bd.coude=40
   1
-anim lacher_arme combat 4 0.6 unefois md=epee visage=peur
+anim lacher_arme combat 4 0.6 unefois md=epee visage=peur son=bois_clac@2
   0 bd.leve=40 bd.coude=50
   0.6 bd.leve=30 bd.ecarte=30 bd.coude=10 md=aucun
   1 bd.ecarte=30 bd.coude=10 md=aucun
@@ -1027,7 +1034,7 @@ anim etre_acheve combat 4 1.0 tenir visage=douleur
   0 a_genoux mains_levees tete.tangage=-10
   0.6 a_genoux buste.tangage=30 tete.tangage=40
   1 allonge_ventre
-anim mourir combat 8 1.4 tenir visage=douleur
+anim mourir combat 8 1.4 tenir visage=douleur son=chute@6
   0
   0.25 buste.tangage=-15 tete.tangage=-25 bd.leve=60 bd.coude=120 bd.croise=60
   0.5 a_genoux buste.tangage=20 tete.tangage=30 bd.leve=40 bd.coude=100 bd.croise=60
@@ -1050,21 +1057,21 @@ anim etre_soigne combat 2 2.0 boucle visage=douleur
   0 assis_sol bd.leve=10 bg.leve=-30
 
 # ---------------------------------------------------------------- objets et interactions
-anim ouvrir_porte objet 6 1.0 unefois
+anim ouvrir_porte objet 6 1.0 unefois son=porte_ouvre@2
   0
   0.4 bd.leve=80 bd.coude=30
   1 bd.leve=70 bd.coude=10 bd.ecarte=40 buste.lacet=-20
-anim fermer_porte objet 6 1.0 unefois
+anim fermer_porte objet 6 1.0 unefois son=porte_ferme@4
   0 bd.leve=70 bd.coude=10 bd.ecarte=40
   0.6 bd.leve=80 bd.coude=30 bd.croise=20
   1
-anim frapper_porte objet 6 0.8 unefois
+anim frapper_porte objet 6 0.8 unefois son=toc@0
   0 bd.leve=90 bd.coude=110
   0.25 bd.leve=95 bd.coude=90
   0.5 bd.leve=90 bd.coude=110
   0.75 bd.leve=95 bd.coude=90
   1 bd.leve=90 bd.coude=110
-anim fouiller_coffre objet 6 1.2 boucle
+anim fouiller_coffre objet 6 1.2 boucle son=coffre@0
   0 penche buste.tangage=55 bd.leve=70 bd.coude=20 bg.leve=60 bg.coude=30
   0.5 penche buste.tangage=60 bd.leve=60 bd.coude=30 bd.croise=30 bg.leve=70 bg.coude=20
 anim ramasser objet 6 1.0 unefois
@@ -1083,7 +1090,7 @@ anim recevoir objet 6 1.0 unefois
   0
   0.5 bd.leve=80 bd.coude=10 bd.tourne=-40
   1 bd.leve=30 bd.coude=70 md=pain
-anim allumer_feu objet 6 1.0 boucle
+anim allumer_feu objet 6 1.0 boucle son=feu_allume@4
   0 accroupi bd.leve=60 bd.coude=40 bd.croise=30 bg.leve=60 bg.coude=40 bg.croise=30
   0.5 accroupi bd.leve=60 bd.coude=40 bd.croise=50 bg.leve=60 bg.coude=40 bg.croise=10 buste.tangage=40
 anim allumer_bougie objet 6 1.2 unefois md=bougie
@@ -1101,3 +1108,8 @@ anim tirer_corde objet 6 1.2 boucle
 anim utiliser_outil objet 6 0.8 boucle md=outil
   0 buste.tangage=20 bd.leve=80 bd.coude=50
   0.5 buste.tangage=25 bd.leve=50 bd.coude=40
+# Lot J2 : en selle (les jambes de part et d'autre, les mains aux rênes) ; jouee en marchant.
+pose a_cheval jd.hanche=55 jd.genou=75 jd.ecarte=30 jg.hanche=55 jg.genou=75 jg.ecarte=30 bd.leve=35 bd.coude=65 bg.leve=35 bg.coude=65
+anim a_cheval deplacement 4 0.5 boucle mobile
+  0 a_cheval
+  0.5 a_cheval corps.y=0.03 buste.tangage=4

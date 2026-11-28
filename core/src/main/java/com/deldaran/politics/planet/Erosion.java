@@ -3,8 +3,6 @@ package com.deldaran.politics.planet;
 import java.util.Arrays;
 
 public class Erosion {
-    private static final int[] DX = {1, -1, 0, 0};
-    private static final int[] DY = {0, 0, 1, -1};
 
     private final Monde monde;
     private final float[] variation;

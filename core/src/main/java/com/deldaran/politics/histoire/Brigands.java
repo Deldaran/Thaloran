@@ -647,7 +647,8 @@ public final class Brigands {
             for (Bande.Compagnon c : j.bande().membres) m += c.moral;
             moralNous = Math.max(moralNous, m / j.bande().taille());
         }
-        Combat.Resultat res = Combat.resoudre(tous, f.competences[Fiche.TACTIQUE], 15f + r.force / 3f, moralNous, 50f + bonusEux,
+        // Lot M2 : la bataille se joue en direct à l'écran ; l'après-bataille reste ici (apresBataille).
+        Combat.Resultat res = Combat.engager(tous, f.competences[Fiche.TACTIQUE], 15f + r.force / 3f, moralNous, 50f + bonusEux,
                 Travail.melanger(r.graine * 17L + j.jourMaintenant() * 31L + batailles));
         res.repaire = r.id;
         derniere = res;

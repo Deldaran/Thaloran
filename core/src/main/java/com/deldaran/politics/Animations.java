@@ -38,6 +38,15 @@ public class Animations {
         public Animation partenaire;
         public double distance = 0.6;
         public int placement = FACE;
+        /** Lot K5 : les bruitages du geste (option son=NOM@IMAGE) : le son NOM part quand l'animation arrive à cette image. */
+        public final List<String> sons = new ArrayList<>();
+        public final List<Integer> imagesSons = new ArrayList<>();
+
+        /** Le bruitage qui part à cette image, ou null. */
+        public String son(int image) {
+            for (int i = 0; i < sons.size(); i++) if (imagesSons.get(i) == image) return sons.get(i);
+            return null;
+        }
         final List<Double> temps = new ArrayList<>();
         final List<Pose> cles = new ArrayList<>();
 
@@ -142,6 +151,11 @@ public class Animations {
                         else if (mot.startsWith("partenaire=")) courante.nomPartenaire = mot.substring(11);
                         else if (mot.startsWith("distance=")) courante.distance = Double.parseDouble(mot.substring(9));
                         else if (mot.startsWith("bulle=")) courante.bulle = mot.substring(6);
+                        else if (mot.startsWith("son=")) {
+                            String[] s = mot.substring(4).split("@");
+                            courante.sons.add(s[0]);
+                            courante.imagesSons.add(s.length > 1 ? Integer.parseInt(s[1]) : 0);
+                        }
                         else if (mot.startsWith("placement=")) courante.placement = mot.endsWith("cote") ? COTE : mot.endsWith("dessus") ? DESSUS : FACE;
                         else a.lire(commun, new String[] { mot }, 0);
                     }

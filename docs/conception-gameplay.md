@@ -417,7 +417,7 @@ Les missions naissent **des besoins réels** de la ville, jamais d'une liste au 
 
 ### 7.3 La terre
 
-- Louer ou acheter des champs autour de la ville. ✅ Phase 11 : des lopins à la ferme du village, gérés en scènes. Les champs ne sont pas encore dessinés dans Villages.
+- Louer ou acheter des champs autour de la ville. ✅ Phase 11 : des lopins à la ferme du village ; ✅ lots J1 et J4 : les champs sont dessinés et ton lopin est une lanière du terrain.
 - Saisons : labour, semis, récolte. ✅ Phase 11 : un calendrier de 4 saisons de 21 jours.
 - Bêtes, grange, ouvriers agricoles. ✅ Phase 11 : les bêtes au pré, la grange, les journaliers.
 - Récolte vendue au marché ou au grenier de la ville. En famine, c'est un pouvoir énorme.
@@ -583,8 +583,6 @@ peuple → royaume → comté → ville → sexe → âge → nom → métier de
 | `FirstScreen.java`, `CameraController.java` | touches du jeu coupées pendant la saisie ; apparence et sexe du personnage créé |
 | `Assembleur.java` | `tirer(graine, espece, sexe)` impose le sexe et l'âge adulte |
 
-Reste à faire plus tard : ✔ le métier des parents et des proches est écrit (lot G4) ; ✔ on croise désormais les proches en ville (lot F) ; les envies du jour arriveront avec le Destin (phase 6).
-
 ### Phase 2 — faite le 2026-11-14
 
 Le joueur a un **sac** (des piles de biens, certaines portées sur lui), de l'argent, et peut **acheter et vendre** dans chaque boutique de sa ville. Les prix suivent le cours régional calculé par l'Économie.
@@ -606,8 +604,6 @@ Les règles, toutes réglables en haut de `Marche.java` :
 - **Stock du jour** : tiré au hasard selon la taille de la ville et le prix du bien. Il est le même pour tout le jour, puis renouvelé chaque jour de jeu. Ce que le joueur achète ou vend ce jour-là est retenu.
 - **Charge** : 20 kg + 3 × Vigueur + 2 × Endurance + Athlétisme ÷ 20 + le sac à dos et la monture. Ce que l'on porte sur soi compte pour moitié. Au-delà de la charge, on ralentit jusqu'à 35 % et on ne peut plus courir.
 - Chaque achat ou vente fait gagner un peu de Commerce.
-
-Reste à faire plus tard : le stock tiré au hasard sera remplacé par le vrai marché de la ville en phase 3 (producteurs, réserves, caisses qui durent). On commerce depuis le menu : marcher jusqu'à l'étal viendra avec la phase 3. ✔ Manger les vivres : fait au lot A (la faim). ✔ Les livres achetés sont reliés aux vrais livres du monde (lot G4). La force des armes et la protection des armures serviront au combat (phase 9).
 
 ### Phase 3 — faite le 2026-11-14 (première version)
 
@@ -646,12 +642,7 @@ Les règles, en haut d'`EconomieVille` :
 
 Le joueur rachète au prix de l'agent. Il vend à 80 % (jusqu'à 90 % avec le Commerce) de ce que la marchandise vaut pour l'agent : son prix d'achat en gros s'il en a besoin, son coût s'il la fabrique, le prix d'export pour l'entrepôt et le marché. C'est moitié moins s'il en a déjà trop. La vente est limitée par la caisse de l'agent.
 
-Reste à faire plus tard :
-- les autres villes ne tournent que quand on y passe : leur temps est rattrapé à l'arrivée (choix assumé, lot G4) ;
-- ✔ commandes : fait au lot D ;
-- ✔ les foyers restent agrégés (choix assumé) ; le métier de chacun est tiré de l'économie de sa ville (lot G4) ;
-- ✔ impôts du seigneur (lot D) et loyers (lot A) ;
-- ✔ caravanes entre villes : fait au lot D (les colporteurs restent pour les villes lointaines).
+Choix assumés : les autres villes ne tournent que quand on y passe (leur temps est rattrapé à l'arrivée, lot G4) ; les foyers restent agrégés, le métier de chacun est tiré de l'économie de sa ville.
 
 ### Phase 4 — faite le 2026-11-14 (première version)
 
@@ -682,13 +673,6 @@ Le joueur peut **se faire embaucher et travailler**. Touche **L** (ou « Cherche
 
 Banc d'essai m25 : `CREATION=1 TRAVAIL=1` (journée aux champs, embauche, 45 jours de forge, caisse ouverte, absences, rechargement). Résultat : apprenti à Forge 0, compagnon au 36ᵉ jour (Forge 40), salaire passé de 3 à 11 cuivre.
 
-Reste à faire plus tard :
-- ✔ le travail **à la main en temps réel** (faire les gestes du métier) : fait (passe « en action ») ;
-- ✔ les ouvriers des ateliers sont de vrais habitants de la Foule (lot G4) ;
-- ✔ logement et repas de l'apprenti, horaires par métier (le boulanger avant l'aube), congés : faits (lot G1) ;
-- ✔ grève, licences et enchères d'ateliers en faillite : faits (phase 7 et lot D) ;
-- ✔ le chantier comme travail à la journée : fait (lot G1).
-
 ### Phase 5 — faite le 2026-11-14 (première version)
 
 Les **missions de ville** naissent des besoins réels de l'économie (phase 3). Touche **Q** (ou « Missions » dans le menu du personnage). Les annonces sont au **tableau de la place** : il faut être sur la place pour le lire et accepter. On rend une mission là où elle a été demandée.
@@ -712,14 +696,6 @@ Les **missions de ville** naissent des besoins réels de l'économie (phase 3). 
 | `FirstScreen.java` | touche Q ; le bandeau devant le marché rappelle « Q pour le tableau des missions » |
 
 Banc d'essai m25 : `CREATION=1 MISSIONS=1`. Résultat (graine de création 5) : tableau avec livraison de poisson séché et lettre ; les deux sont livrées (115 et 90 cuivre, +1 renom) ; une mission acceptée et laissée échoue à l'échéance ; rechargement identique. Les missions d'armes n'ont pas pu être testées : la ville d'essai n'était pas en guerre.
-
-Reste à faire plus tard :
-- ✔ chantiers : relever une maison en ruine en fournissant les planches (lot E) ;
-- ✔ chasse aux loups, escorte d'un marchand (lot E) ; chasse aux brigands (phase 9) ;
-- ✔ enquêtes sur un vol (témoins), médiation entre deux voisins, recouvrement de dettes (lot E) ;
-- ✔ demandes des villageois qui t'estiment (lot E), et des proches de la famille (lot G2) ;
-- ✔ missions illégales (contrebande, vol) par le tavernier louche (lot E) ;
-- ✔ les PNJ qui prennent les missions en gagnent le renom : le serviable de chaque ville (lot G1).
 
 ### Phase 6 — faite le 2026-11-14 (première version)
 
@@ -769,14 +745,6 @@ Banc d'essai m25 : `CREATION=1 DESTIN=1`. Résultat (graine de création 5) :
 - des passants ont dit « Regarde, c'est Rend-Service. » ;
 - l'envie « aller voir le menuisier » a été accomplie en marchant devant l'atelier ;
 - la partie recharge à l'identique.
-
-Reste à faire plus tard :
-- ✔ réputation par groupe : guilde, royaume, peuple, brigands (lot F) ; les Maisons nobles (lot G2) ;
-- ✔ surnoms et étiquettes propres à chaque ville (lot F) ;
-- ✔ changer d'aspiration aux grands moments (lot F) ;
-- ✔ envies tournées vers les proches (lot F) ;
-- ✔ dettes, promesses, amour et noces (lot F, tenus par `Social`) ;
-- ✔ renom porté par les bardes, les caravanes et les marchands escortés (lot F) ; les chansons sont sur l'étagère « Livres et chansons » et voyagent (lot G2).
 
 ### Passe « en action » — première partie faite le 2026-11-14
 
@@ -856,11 +824,6 @@ Banc d'essai m25 : `CREATION=1 SERVIR=1`. Résultats :
 - à la remise, il fait « recevoir_objet » ;
 - à l'auberge, Thandil était déjà à 0,7 m : il salue sur place.
 
-Reste à faire plus tard :
-- ✔ sa propre maison et son lit : faits (lot A) ;
-- ✔ le destinataire d'une lettre, qui attend sur la place (lot G3) ;
-- ✔ les marchands des étals de la place (lot G3).
-
 ### Phase 7 — faite le 2026-11-15 (première version)
 
 **Racheter un atelier.** Devant un atelier, M ouvre la boutique, puis « Proposer de racheter l'atelier… ».
@@ -921,14 +884,6 @@ Banc d'essai m25 : `CREATION=1 ENTREPRISE=1` (`DIAG=1` : ventes et bénéfice de
 - 20 jours d'absence sans intendant : 8 argent disparus ;
 - avec l'intendante (Intendance 70), 11 ouvriers à 77 % et un bénéfice ;
 - la partie recharge à l'identique, et la revente rend 87 argent.
-
-Reste à faire plus tard :
-- ✔ bâtir un atelier sur une ruine (lot D) ; ✔ sur un terrain libre (lot G5) ;
-- ✔ des employés nommés avec fiabilité, loyauté, grève et vol (lot D) ; ce sont de vrais habitants de la Foule (lot G4) ;
-- ✔ travailler soi-même dans son atelier (lot D) ;
-- ✔ enchères après faillite (lot D) ;
-- ✔ impôts du seigneur (lot D) ;
-- ✔ caravanes entre ses ateliers de plusieurs villes (lot D).
 
 ### Phase 8 — faite le 2026-11-15 (première version) : recrutement et bande
 
@@ -997,13 +952,6 @@ Banc d'essai m25 : `CREATION=1 BANDE=1` (étapes 100 à 106). Résultat :
 - 14 jours : 84 pains achetés au marché et 60 cuivre de solde, tous « dévoués » ;
 - la partie recharge avec ses 3 compagnons ;
 - sans argent ni pain, les trois désertent en 8 jours.
-
-Reste à faire plus tard :
-- ✔ un chemin calculé autour des maisons (lot G3) ;
-- ✔ tenir les promesses, et la colère quand on ne les tient pas (lot B) ;
-- ✔ des compagnons nommés qui parlent par l'IA locale (lot B) ;
-- ✔ les déserteurs qui retournent vivre dans leur village (lot B) ;
-- ✔ la bande au combat (phase 9).
 
 ### Phase 9 — faite le 2026-11-15 (première version) : combat de groupe et brigands
 
@@ -1078,12 +1026,6 @@ Banc d'essai m25 : `CREATION=1 BRIGANDS=1` (étapes 110 à 117), `SEUL=1` pour l
 - 3 prisonniers enrôlés, qui se relèvent et suivent : la bande passe à 7 ;
 - la partie recharge à l'identique ;
 - seul contre une bande forte : assommé en 6 coups, la moitié de la bourse volée, la mission reste ouverte.
-
-Reste à faire plus tard :
-- ✔ un feu de camp et des tentes au campement (lot C) ;
-- ✔ des brigands qui attaquent sur les routes, loin des villes (lot C) ;
-- ✔ le mercenariat pour un seigneur en guerre (phase 10, lot 10b) ;
-- ✔ les familles des morts qui gardent rancune (nouveaux rivaux) (lot C), et le chef en fuite qui devient ennemi juré.
 
 ### Ce qui manquait — lot A, fait le 2026-11-15 : le corps et le logement (`histoire/Corps.java`)
 
@@ -1505,7 +1447,7 @@ Essais m25 :
   - trois vassaux ralliés, puis le trône réclamé « par l'épée » : 152 contre 337. Couronné, le joueur entend « Ici, c'est moi qui gouverne, depuis peu » ;
   - l'impôt royal rentre (64 argent), et la couronne revient au chargement.
 
-**Reste à faire pour la phase 10.**
+**Reste à faire pour la phase 10** (repris dans « Ce qui reste à faire », à la fin).
 - Les comtes et barons n'existent pas encore entre le roi et le joueur.
 - Les vassaux du joueur ne sont pas des personnes du monde.
 - Le monde ne simule pas la guerre pendant la partie : une ville prise reste au royaume vaincu sur la carte.
@@ -1624,12 +1566,6 @@ Essai m25 `FAMILLE=1` (étapes 220 à 229), avec un elfe de 480 ans à Ulanewen 
 - **la régence :** l'aîné reprend en l'an 5192, à 192 ans, avec 42 argent après 10 % de droits. Il voit « Saendil — père (mort) » et son frère ;
 - **la sauvegarde :** la partie recharge l'héritier ;
 - **la vieillesse :** vieilli à 90 ans humains, l'héritier perd un point de Vigueur au nouvel an et meurt dans son lit. Son frère, devenu majeur, est proposé pour la suite.
-
-**Reste à faire pour la phase 11.**
-- Les champs ne sont pas encore dessinés dans le monde ; la ferme se gère en scènes.
-- Le conjoint et les enfants n'ont pas encore de sprite qui vit dans la maison.
-- ✔ « Qu'un enfant devienne noble ou maître » (Fonder une dynastie) : mesuré depuis la phase 10.
-- ✔ Les oncles, tantes et grands-parents passent à l'héritier (lot G2).
 
 ### Lot G1 — fait le 2026-11-15 : le quotidien du travail (`histoire/Quotidien.java`)
 
@@ -1779,10 +1715,6 @@ Essai m25 `MONDE=1` (étapes 270 à 289), avec captures :
 - la roue du moulin tourne d'une capture à l'autre ;
 - trois loups, gris et bruns, rôdent autour du joueur.
 
-**Reste à faire pour le lot G3.**
-- Les ailes du moulin à vent n'ont pas été vues en capture, car le village d'essai n'a qu'un moulin à eau.
-- Les loups ne se battent pas encore en action : le combat reste une scène.
-
 ### Lot G4 — fait le 2026-11-16 : l'économie
 
 **Les ouvriers sont de vrais habitants.** Quand un atelier du joueur embauche, l'ouvrier est tiré parmi les adultes de la ville dans la Foule (`Affaires.nouveau`). Son nom et son sexe sont les siens, et son id de la Foule est gardé (`Employe.graine`). On essaie jusqu'à 12 habitants pour ne pas prendre le joueur ni quelqu'un qui travaille déjà pour lui (`EMBAUCHE_ESSAIS`). Sa fiabilité, son honnêteté et sa loyauté restent tirées comme avant.
@@ -1818,9 +1750,6 @@ Essai m25 `ECONOMIE4=1` (étapes 290 à 299) :
 - sans instruction : « Tu ne sais pas lire ». Avec : le texte des Annales s'ouvre ;
 - la famille : « Vaelas — père, menuisier », « Eolas — frère, travaille chez le tavernier »… ;
 - après sauvegarde et rechargement, les trois mêmes titres.
-
-**Reste à faire pour le lot G4.**
-- ✔ Bâtir un atelier sur un terrain libre : fait au lot G5.
 
 ### Lot G5 — fait le 2026-11-16 : bâtir sur un terrain libre
 
@@ -1873,7 +1802,7 @@ Essai m25 `LOTLIBRE=1` (étapes 300 à 319), avec captures `g5_terrain`, `g5_cha
 - M devant la forge ouvre « Ta forge ». La grille est marquée au centre. En marchant 4 s droit vers le centre, le joueur reste à 2,8 m (demi-profondeur 2,5 m) : il bute sur le mur ;
 - après sauvegarde et rechargement, la construction est là, finie.
 
-**Reste à faire, vers « bâtir une ville ».**
+**Reste à faire, vers « bâtir une ville »** (repris dans « Ce qui reste à faire », à la fin).
 - Bâtir une maison (pour soi ou à louer), des rues et une place. On pourrait aussi fonder un village hors de tout village : il faudrait une grille à soi, là où le joueur se trouve.
 - Les villageois ne travaillent pas dans l'atelier du joueur : ses ouvriers restent ceux de la Foule, sans corps.
 - Si une ville grandit au point de changer de nombre de maisons, son plan se régénère. Un bâtiment du joueur pourrait alors chevaucher une maison nouvelle (c'était déjà le cas des ruines rebâties).
@@ -1964,7 +1893,7 @@ But : **aucune différence entre le joueur et un PNJ géré par l'IA.** Les vill
 
 ### 14.8 L'ordre
 
-PNJ égaux (H1 à H5) → famille vivante → fermes → combat en action → batailles rangées → noblesse → bâtir une ville. Le tutoriel reste suspendu.
+PNJ égaux (H1 à H5) ✔ → famille vivante ✔ → fermes (J1 à J4) ✔ → combat en action (M1 à M3 ✔, M4 et M5 à faire) → batailles rangées → noblesse → bâtir une ville. Le tutoriel reste suspendu. La liste complète est à la fin : « Ce qui reste à faire ».
 
 ### Lot H1 — fait le 2026-11-16 : la fiche de chaque habitant (`histoire/Gens.java`)
 
@@ -2009,8 +1938,6 @@ Essai m25 `GENS=1` (étape 320) :
 - après sauvegarde et rechargement, les 3 fiches sont là, avec leurs progrès ;
 - la famille : les parents menuisiers ont Bois 215 et 170.
 
-**Reste à faire après H1.** Les villageois visibles ne sont pas encore ces habitants-là (lot H2), les fiches importantes n'évoluent qu'à l'atelier (lot H4), et il n'y a pas encore de rivaux (lot H3).
-
 ### Lot H2 — les villageois visibles sont les vrais habitants (fait le 2026-11-16)
 
 Avant H2, un villageois était tiré de la graine de sa maison : il n'existait que sur l'écran, sans lien avec la Foule. Désormais **chaque villageois visible est un habitant de la Foule** : sa graine est son id, il porte son vrai nom, et sa fiche (H1) est la sienne.
@@ -2049,8 +1976,6 @@ Essai m25 `HABITANTS2=1` (étapes 330 à 339), à Ulanewen :
 - 265 habitants, 80 corps, tous nommés (25 au travail, 14 enfants, 42 en couple) ;
 - 12 des 14 proches du joueur sont visibles avec leur nom (famille dans la maison 39). Les 2 autres ne vivent pas ici ;
 - à 160 m puis de retour à 23 h : toujours 80 corps, 66 sont les mêmes gens.
-
-**Reste à faire après H2.** Les rivaux (H3), la vie quotidienne par besoins (H4), et les ouvriers qui font les gestes du métier avec leur sac (H5).
 
 ### Lot H3 — les notables, rivaux de chaque ville (fait le 2026-11-17)
 
@@ -2304,9 +2229,290 @@ Essai m25 `CHAMPS=1` (étapes 380 à 389), village de 44 maisons (259 habitants,
 
 **Limites.**
 - Les champs ne s'affichent que de près (moins de 1,5 m par pixel, comme les rues).
-- Il n'y a pas encore de bêtes aux prés (J2), ni personne aux champs (J3).
-- Les lopins du joueur ne sont pas encore des champs du terrain (J4).
+- ✔ Les paysans aux champs sont venus avec J3, les bêtes aux prés avec J2, ton lopin avec J4.
 - Les champs ne suivent pas le relief fin : ils sont peints sur le sol tel qu'il est, sans être aplanis.
+
+### Lot J2 — les bêtes aux prés (fait le 2026-11-24)
+
+**Les bêtes** sont peintes par le `Peintre`, avec les mêmes formes rondes et la même lumière que les personnages (`peindreBete`). Il y a trois sortes, chacune avec plusieurs pelages :
+
+| Sorte | Pelages |
+|---|---|
+| mouton | blanc à tête noire, crème, noir |
+| vache | brune, rousse, noire, pie, fauve |
+| cheval | bai, alezan, noir, gris, isabelle |
+
+Une planche fait 12 images × 8 directions, chaque image 128 × 132 pixels (`BL`, `BH`). Le sol est à 32 pixels du bas (`ANCRE_BETE`), pour qu'un cheval vu de face ou de dos tienne dans l'image. Les 12 images :
+- debout ;
+- 8 images de marche : les pattes vont par paires croisées, à un quart de pas d'écart, et le dos monte et descend ;
+- 2 images à brouter : la tête au sol, qui bouge un peu, et la queue qui bat ;
+- couchée : les pattes repliées, la tête levée.
+
+Chaque sorte a son gabarit (`GABARITS` : hauteur du corps, longueur des pattes, place de la tête…) et ses détails : la laine du mouton, faite de flocons ; les cornes et le pis de la vache ; la crinière et la queue du cheval. La vache pie a des taches en disques plats posés à fleur de la robe. L'ombre au sol suit la longueur du corps vue sous l'angle de la direction. Il n'y a que 13 planches en tout (une par sorte et pelage) : chacune se peint en moins d'une seconde, en arrière-plan.
+
+**Les troupeaux** (`Betes`). Chaque pré (`Villages.PRE`) à moins de 300 m de la vue (`PORTEE`) reçoit un troupeau, tiré de la graine du pré :
+- la sorte : moutons (50 %), vaches (32 %) ou chevaux (18 %) ;
+- le nombre suit la surface : une bête pour 90 m² (moutons), 260 m² (vaches) ou 350 m² (chevaux), entre 2 et 14, 8 ou 6 (`SURFACE`, `TROUPEAU_MAX`) ;
+- les pelages : surtout des moutons blancs ; les vaches d'un même troupeau se ressemblent ; les chevaux sont tous différents.
+
+Rien n'est sauvegardé. Au-delà de 450 m (`OUBLI`), le troupeau est oublié ; il se refait pareil quand on revient.
+
+**La vie d'une bête** passe par quatre états :
+- **broute** (la tête au sol), 4 à 12 s ;
+- **debout**, 2 à 5 s ;
+- **marche** vers une autre herbe, au pas (`VITESSE` : 0,55 m/s pour un mouton, 0,95 m/s pour un cheval). Les moutons restent près de leur troupeau ; une vache va jusqu'à 7 m, un cheval jusqu'à 12 m (`ERRANCE`) ;
+- **couchée** : à la tombée de la nuit, chacune à son heure (`NUIT_COUCHER`). Elles se relèvent le matin.
+
+Chacune garde ses distances avec les autres (`ECART`) et reste dans son pré. Si tu t'approches trop (`FUITE` : 3 m pour un mouton, 1,6 m pour une vache placide, 2,6 m pour un cheval), elle se lève et s'éloigne au double du pas ; un mouton qui fuit bêle souvent.
+
+**Les cris.** Chaque bête crie de temps en temps (toutes les 15 à 60 s, `CRI_MIN`, `CRI_MAX` ; rarement quand elle est couchée). Le cri passe par `Bruits.entendre` : il porte plus loin qu'un pas, moitié de sa force à 14 m (`DEMI_CRI`), plus rien au-delà de 70 m (`PORTEE_CRI`), et il est placé à gauche ou à droite. `outils/bruitages.py` fabrique 4 bêlements, 3 meuglements et 3 hennissements : une voix (des impulsions à une hauteur qui varie) passée dans des résonances qui font la voyelle (`voix`) :
+- le mouton chevrote (la force tremble vers 8 Hz) ;
+- la vache commence bouche fermée (« mmm ») et ouvre (« euh »), la hauteur monte puis retombe ;
+- le cheval part aigu, tremble fort et redescend, puis souffle par les naseaux.
+
+**Le dessin.** `Vegetation` range les bêtes avec les arbres, les gens et les maisons, de haut en bas de l'écran : on passe devant ou derrière elles.
+
+| Fichier | Rôle |
+|---|---|
+| `Peintre.java` | `peindreBete`, `construireBete`, `bete()` (la planche, peinte en arrière-plan), `GABARITS`, `robe()` ; le rendu a maintenant son ancre et son ombre réglables |
+| `Betes.java` | les troupeaux, la vie de chaque bête, les cris |
+| `Vegetation.java` | `tracerBete` ; la sorte `BETE` dans le tri |
+| `Bruits.java` | `entendre` : un bruit posé dans le monde |
+| `Personnage.java` | `directionEcran` : la direction à l'écran d'un mouvement (partagée avec les bêtes) |
+| `FirstScreen.java` | appelle `betes.mettreAJour` près du sol |
+| `outils/bruitages.py` | `voix`, `mouton`, `vache`, `cheval` |
+
+Essai m25 `PERSO=1 BETES=1` (classe `EssaiBetes`, après l'entrée dans le monde), à la ville 994 :
+- 5 prés, 24 bêtes : 3 chevaux, 4 vaches et 3 troupeaux de moutons (une douzaine dans le grand pré, 2 dans chacune des deux bandes de pré) ;
+- de jour, elles broutent, marchent ou attendent ; en entrant dans le pré des chevaux, la plus proche passe de 11 m à 5 m puis s'éloigne ;
+- à 23 h, les 24 sont couchées ; à 7 h 30, elles sont presque toutes levées ;
+- les cris partent, placés à gauche ou à droite.
+
+**Suite de J2 (le même jour) : ce qui manquait.**
+- **L'âne** : une quatrième sorte (`Peintre.ANE`), plus petit, aux longues oreilles et à la queue en pinceau ; deux robes : grise (l'âne) et brune (la mule).
+- **On ne traverse plus les bêtes** : `Betes.bloque` arrête le joueur à leur bord (`RAYON` : 0,4 m pour un mouton, 0,65 m pour une vache ou un cheval). L'essai ne descend jamais sous 0,93 m de distance entre les centres.
+- **L'étable l'hiver** : à partir de `HIVER_ETABLE` (0,84 de l'année, dans `FirstScreen`), les prés sont vides ; les bêtes reviennent au printemps.
+- **Les sabots** : chaque bête qui marche fait des pas (`sabot`, ou `pas_herbe` pour un mouton), quatre par cycle de foulée, entendus jusqu'à `PORTEE_PAS` (22 m).
+- **Monter à cheval** : si ton sac porte une monture (place `BETE`), elle est sous toi. Le cheval de selle prend une robe tirée de ta graine, le destrier une robe sombre ; la mule et l'âne ont la leur. Tu prends la pose `a_cheval`, assis plus haut (`SELLE_CHEVAL` 0,62 m, `SELLE_ANE` 0,32 m), et tu vas plus vite (`VITESSE_ANE` 1,4, `MULE` 1,7, `CHEVAL` 2,4, `DESTRIER` 2,6 fois le pas). Les pattes de la monture suivent le chemin parcouru.
+- Essai : en selle, image de marche 5, `a_cheval`, 0,62 m ; mule de robe brune ; l'hiver, 0 bête visible.
+
+**Limites.**
+- On ne peut pas encore acheter une bête au marché d'un village (elles s'achètent par le sac et les marchands de chevaux de l'économie).
+- ✔ Traire et tondre : fait au lot J3.
+
+### Lot J3 — le travail des champs (fait le 2026-11-24)
+
+Ceux qui travaillent la terre ne restent plus chez eux à balayer : on les voit aux champs, à la tâche de la saison.
+
+**Qui va aux champs.** `Emplois.lieu` donnait déjà à chaque habitant de la Foule « les champs » quand aucun atelier ne le prend ; un quart d'entre eux « gardent les bêtes » (`Emplois.berger`, le même tirage que la phrase de son métier). `Gens.foyers` le note dans `Foyers.terre` : `CULTIVE` (aux champs) ou `BERGER` (aux bêtes), `AUCUNE` sinon ; celui qui reçoit un étal ou un bâtiment sans ouvrier n'y va plus. La famille du joueur suit la même règle.
+
+**Son champ.** Tout le foyer travaille le même champ, tiré de la maison (`Habitants.champDe`) : un pré pour un berger, un champ de blé, un potager ou un verger pour les autres (jamais une friche). Un berger d'un village sans pré va aux champs. Sa place de départ (le rang, l'endroit du rang, le sens) vient de son id : il est toujours au même endroit.
+
+**La tâche de la saison** (`Habitants.tacheChamp`, sur le même calendrier que les champs peints par le shader) :
+- le blé : labour (avant 0,06 de l'année), semailles (avant 0,12), sarclage, moisson à la faucille et à la faux (0,47 à 0,56), ramassage et battage au fléau (jusqu'à 0,68), labour d'automne ;
+- le potager : labour (avant 0,08 et après 0,74), semis, arrosage et sarclage, cueillette ;
+- le verger : entretien, cueillette (0,50 à 0,75), ramassage des fruits tombés ;
+- le pré : le berger garde le troupeau, appuyé sur sa houlette, à 4 à 8 m de son milieu (`GARDE_MIN`, `GARDE_MAX`) ; au printemps (0,08 à 0,30), il tond les moutons ; il trait les vaches ; il nourrit les bêtes ; aux foins (0,33 à 0,48), il fauche ;
+- l'hiver (à partir de `HIVER`, 0,84) : personne aux champs ; ils travaillent chez eux comme avant.
+
+**Le geste au bon endroit.**
+- Au labour et aux semailles, il marche le long de son rang en faisant son geste (`VITESSE_SILLON`, 0,35 m/s) ; au bout, il passe au rang voisin (`PAS_RANG`, 1,2 m) et repart dans l'autre sens (`Habitants.sillonner`).
+- Aux autres tâches, il travaille sur place puis avance de 1,5 à 3 m le long du rang (`AVANCE_MIN`, `AVANCE_MAX`), tourné vers la suite du rang.
+- Pour traire, tondre ou nourrir, il choisit la bête libre la plus proche (`Betes.tenir`) : elle s'arrête et l'attend ; il se met contre son flanc (`FLANC`, 0,85 m), tourné vers elle. Elle repart quand il la lâche.
+- Le chemin vers un champ lointain peut être long : la tâche dure encore 15 à 35 s une fois arrivé (50 à 70 s au labour).
+
+**Qui prend corps.** Un habitant qui travaille la terre compte aussi par la distance à son champ : si tu es aux champs, ce sont eux que tu vois.
+
+Essai m25 `PERSO=1 TRAVAUX=1` (classe `EssaiTravaux`), ville 994 (21 champs de blé, 5 potagers, 5 prés, 1 verger) : 80 habitants ont un corps, dont 44 paysans et 7 bergers. Résultats à 9 h, 45 s après le début de chaque saison :
+- au labour (0,03) : 40 laboureurs ; celui que l'on suit fait 7 m en 20 s le long de son rang ;
+- au printemps (0,20) : 29 sarclent, 7 arrosent, des bergers nourrissent ou tondent, et 2 à 4 bêtes sont tenues ;
+- à la moisson (0,50) : 18 à 23 moissonneurs et 10 cueilleurs ;
+- au battage (0,60) : 21 ramassent et battent ;
+- l'hiver (0,90) : tous travaillent chez eux, et les prés sont vides.
+
+**Limites.**
+- Le chemin vers les champs est une ligne droite une fois sorti du village (la grille des rues ne couvre pas les champs). Il peut traverser un autre champ.
+- Le champ ne garde pas trace du travail : un rang labouré ne change pas d'aspect, car c'est le calendrier qui peint le champ.
+- Une tâche commencée au changement de saison va jusqu'à son terme.
+
+### Lot J4 — ton champ (fait le 2026-11-25)
+
+Tes lopins (phase 11) ne sont plus des lignes dans un menu : chacun est une lanière des champs du village, que l'on voit, où l'on marche et où l'on travaille.
+
+**Choisir sur place.** Marche dans un champ de blé, un potager ou une friche (pas un pré ni un verger). Le bandeau dit « Devant toi : un champ de blé (M pour l'acheter ou le louer) ».
+- M ouvre « Un champ » (`Terre.champ`) : la taille de la lanière, le prix (400 cuivre) ou le loyer (50 par saison), « L'acheter », « Le louer », « Laisser ».
+- Le lopin retient le centre de sa lanière (`Lopin.a`, `Lopin.b`, en mètres autour du centre du village) : c'est ainsi qu'on le retrouve.
+- Un lopin acheté à la ferme, sans le voir (« Acheter un lopin »), ou dont la lanière a disparu (le village a changé) reçoit la lanière libre la plus proche (`FirstScreen.laniereLibre`, puis `Terre.placer`).
+
+**Dans ton champ.** Le bandeau dit « Ton champ : semé (blé, mûr dans 12 j), à désherber (L pour désherber, M pour ce champ) ».
+- L (`Terre.aLaMain`) fait le travail du jour, à la main, avec le geste : labourer (4 h), semer (1 h, une semence du sac ou de la réserve ; le potager prend des légumes d'abord), désherber et arroser (1 h), récolter (3 h, 1 h 30 avec une faucille).
+- Le temps passe comme dans la scène du lopin ; ce qui s'est fait s'écrit dans le bandeau, sans fenêtre.
+- M ouvre la scène de ton lopin : le journalier, rendre un lopin loué, etc.
+
+**Le sol montre ton champ.** Les champs des villageois suivent le calendrier de l'année ; le tien montre ce que tu y as fait (`Terre.allure`) :
+- en friche : l'herbe sèche ;
+- labouré : les sillons bruns ;
+- semé : le blé lève et verdit à mesure qu'il pousse (0,10 à 0,46 du calendrier des champs ; le potager de 0,08 à 0,38) ;
+- mûr : le blé doré ;
+- récolté : le chaume et les gerbes (le potager : la terre nue) pendant une saison.
+- Comment : `Terre.vues` (refait à chaque changement) donne à l'écran l'état de chaque lopin ; `FirstScreen.champsJoueur` le met dans `Village.joueurChamps` (sorte, moment, journalier) ; `Rues` repeint la texture des champs quand il change (`versionChamps`) et écrit le moment dans le rouge ; `tuile.frag` le prend à la place de l'année.
+
+**Les paysans et le journalier.**
+- Les paysans ne prennent plus ta lanière pour leur champ (`Habitants.champDe`), et ceux qui y étaient en partent.
+- Si tu engages un journalier, un paysan adulte du village (toujours le même pour ce champ : `Habitants.journaliers`) vient y faire la tâche que demande ton champ : il le laboure en friche, le sarcle semé, le moissonne mûr.
+- Quand tes champs changent, ceux que cela touche choisissent tout de suite un autre champ, sans finir leur tâche.
+
+**Sauvegarde.** Format 27 : la lanière de chaque lopin et sa dernière récolte (`Terre.ecrireChamps`, `Terre.lireChamps`).
+
+Essai m25 `PERSO=1 CHAMP4=1` (`EssaiChamp`), ville 994, une lanière de blé de 8 m sur 35 m :
+- l'achat sur place, puis labour, semis, désherbage à la main : chaque étape se voit au sol (`j4_laboure`, `j4_seme`) ;
+- 15 jours plus tard, le blé vert (`j4_pousse`), puis mûr (`j4_mur`) ; la récolte laisse le chaume et les gerbes (`j4_chaume`) ;
+- le journalier : le paysan désigné arrive en 60 à 90 s et laboure ta lanière ; aucun autre paysan n'y travaille ;
+- un lopin acheté à la ferme reçoit tout seul une lanière libre (à 100 m de la première).
+
+**Limites.**
+- Le journalier fait le travail dans l'histoire (un jour à la fois) ; le villageois que l'on voit en montre la tâche, mais ce n'est pas lui qui change le champ.
+- On ne choisit pas la sorte : une lanière de blé reste une lanière de blé à l'œil quand on y sème des légumes (le sol montre alors le potager).
+- Les alertes (faim, annonces) passent avant le bandeau du champ.
+- Un lopin rendu ou repris rend la lanière aux paysans, qui la reprennent au cycle suivant.
+
+## Le combat en action (14.4, décidé le 2026-11-25)
+
+Jusqu'ici, F donnait un coup de poing qui touchait toujours, et la bataille contre les brigands était tirée d'avance (`Combat.resoudre`) puis rejouée. Le chantier fait de chaque petit combat (jusqu'à 15 à 20 combattants) une mêlée que l'on joue soi-même, en cinq lots :
+- **M1 — le moteur de mêlée** : coups qui partent et tombent à l'impact du geste, portée et angle de l'arme, garde, parade parfaite, esquive, endurance ; les rixes du village y passent ;
+- **M2 — les brigands en action** : « Attaquer » lance la mêlée avec ta bande et les brigands (l'ordinateur mène chacun : approcher, tourner, frapper, parer, fuir quand le moral tombe) ; les arcs et les javelots tirent ; le résultat nourrit l'après-bataille qui existe déjà (butin, prisonniers, renom) ;
+- **M3 — le tour par tour** : une touche fige le combat ; tu choisis ton geste, tout le monde joue une seconde de mêlée, puis tout se fige de nouveau. Les mêmes règles, au ralenti ;
+- **M4 — les bêtes sauvages** : des loups en meute, la nuit et en forêt, sur le même moteur (morsure, bond, fuite) ;
+- **M5 — la lisibilité** : barres de santé et d'endurance, éclat des coups et des parades, sons selon l'arme, petits tremblements ; les duels des rivaux Nemesis.
+
+### Lot M1 — le moteur de mêlée (fait le 2026-11-25)
+
+**Les commandes.**
+- **F ou clic gauche** : frapper. Le joueur se tourne vers l'adversaire le plus proche à moins de 2,6 m (`Habitants.VISEE`), en priorité ceux qui se battent contre lui. Appuyer pendant un coup prépare le suivant : les coups s'enchaînent (taille, revers, estoc) s'ils se suivent à moins de 0,45 s (`Melee.ENCHAINEMENT`).
+- **Clic droit tenu** : la garde. On avance au pas (`FirstScreen.GARDE_ALLURE`, 0,4) ; le geste de parade puis la pose de garde (avec le bouclier si l'on en porte un).
+- **Ctrl gauche** : esquiver. Une roulade dans le sens de la marche, ou un pas en arrière sans direction. 2,2 m en 0,55 s, intouchable pendant les 0,35 premières secondes (`DISTANCE_ESQUIVE`, `DUREE_ESQUIVE`, `INVULNERABLE`).
+- Pendant un coup, une esquive ou quand on chancelle, on ne marche pas.
+
+**Les armes** (`Melee.Profil`, choisi par `Melee.profil` selon la compétence de l'arme) :
+
+| Profil | Armes | Portée | Angle | Dégâts | Endurance | Gestes |
+|---|---|---|---|---|---|---|
+| poing | mains nues (et les arcs au corps à corps) | 0,95 m | 60° | × 0,7 | 0,08 | poing, poing, pied |
+| dague | dague | 1,05 m | 55° | × 0,85 | 0,09 | estoc, revers, estoc |
+| une main | épée, masse | 1,45 m | 65° | × 1,1 | 0,13 | taille, revers, estoc |
+| deux mains | épée longue, hache de guerre | 1,75 m | 75° | × 1,5 | 0,2 | coup haut, taille, revers |
+| hast | bâton, lance, hallebarde (et les javelots au corps à corps) | 2,3 m | 35° | × 1,05 | 0,14 | estoc, estoc, taille |
+
+Le coup tombe à l'instant où le bras est au bout du geste (0,25 s pour un estoc, 0,42 s pour une taille, 0,49 s pour un coup haut), puis on récupère.
+
+**L'impact** (`Melee.frapper`). Le coup cherche l'adversaire le plus proche, à portée et devant soi.
+- En pleine esquive : rien (« esquivé »).
+- En garde et de face : paré. La garde coûte de l'endurance (0,22 × les dégâts de l'arme ; moitié moins avec un bouclier, moitié moins encore pour une parade parfaite).
+  - Une garde levée moins de 0,22 s avant l'impact est une **parade parfaite** : c'est l'attaquant qui chancelle 0,75 s.
+  - Plus d'endurance : la garde se brise, on chancelle 0,9 s.
+- Sinon, touché. Les dégâts valent (0,22 + 0,2 × hasard) × l'arme × √(force de l'attaquant ÷ force du défenseur) × (1 − 0,05 par point d'armure, au plus 60 %). On chancelle 0,4 s, ce qui interrompt le coup que l'on préparait, et l'on recule de 0,35 m.
+
+**L'endurance** (de 0 à 1) : chaque coup et chaque esquive la paient. Elle revient de 0,3 par seconde (0,1 en garde). Sous la moitié du coût d'un coup, on ne frappe plus.
+
+**Les rixes du village passent par la mêlée.**
+- Le villageois qui se bat lance son geste ; le coup ne tombe qu'à l'impact, si le joueur est encore là et ne pare ni n'esquive. Ses coups sont réduits de 40 % (`Habitants.RIXE`) : on se bat au poing, sans vouloir tuer.
+- Sa force : 16 (+ 3 par niveau de rival), 28 pour un garde, 8 pour un enfant.
+- Son adresse : sa chance de parer (ou, plus rarement, d'esquiver) un coup qui vient, avec un temps de réaction. 0,12 pour un villageois, 0,2 + 0,08 par niveau pour un rival (au plus 0,7), 0,55 pour un garde.
+- Les coups du joueur suivent les règles d'avant (relations, témoins, courage ou fuite, à terre, E pour épargner, K pour achever). Les dégâts viennent maintenant de la mêlée, donc de l'arme : une épée met à terre en deux coups. Un coup ne tue jamais : seul K achève.
+
+**L'arme se voit.** `FirstScreen.armerJoueur` prend la meilleure arme portée (`Combat.equipement`), le bouclier, l'armure et la force (`Combat.forceJoueur`), et met l'arme en main. Les gestes de combat (`garde_combat`, `parer`, `attaque_*`, `coup_haut`, `bloquer_bouclier`) ne dessinent plus une épée et un bouclier imposés : ils montrent ce que le personnage tient vraiment, ou ses poings.
+
+| Fichier | Rôle |
+|---|---|
+| `Melee.java` (nouveau) | les combattants, les profils d'armes, attaquer, parer, esquiver, l'impact, l'endurance, les réactions de l'ordinateur |
+| `Habitants.java` | la mêlée des rixes (`melee`, `combattantDe`, `combattantJoueur`, `attaquer`, `garde`, `esquiver`), coups des villageois à l'impact, `frapper(c, coup)` |
+| `FirstScreen.java` | clic gauche, clic droit, Ctrl ; marche bloquée ou au pas ; `armerJoueur` |
+| `animations.txt` | les gestes de combat montrent l'arme tenue |
+
+Essai m25 `PERSO=1 MELEE=1` (`EssaiMelee`) :
+- un coup de poing met un villageois en fuite ou en colère ; le joueur garde 7 s : 5 coups parés, aucun touché ;
+- trois esquives d'un coup qui vient : deux fois « esquivé » (intouchable), une fois « manqué » (hors de portée) ;
+- l'enchaînement met à terre un rival en 6,9 s (il a laissé le joueur à 0,1 de santé) ;
+- l'épée en main : profil « une main », force 54, l'épée dans la main droite.
+
+**Limites.**
+- Les villageois n'esquivent qu'en reculant de côté, sans roulade vers le joueur, et ne cherchent pas à contourner.
+- Le coup touche un seul adversaire (le plus proche devant soi), même avec une arme à deux mains.
+- Pas encore de barre d'endurance à l'écran (M5) : on la sent quand les coups ne partent plus.
+- Le son du geste de parade reste celui d'une lame, même à mains nues.
+
+### Lot M2 — les brigands en action (fait le 2026-11-25)
+
+« Attaquer » (ou « Se battre » quand ils barrent la route) ne tire plus la bataille d'avance : elle se joue sous tes yeux, sur le moteur de M1. Tu te bats toi-même (F ou clic gauche, clic droit, Ctrl) ; ta bande et les brigands sont menés par l'ordinateur. La reddition (« Sommer ») se rejoue comme avant.
+
+**Comment l'ordinateur mène chacun** (`Bataille.mener`) :
+- il prend l'adversaire debout le plus proche (il y repense toutes les une à deux secondes) ;
+- loin, il court (3,8 m/s) ; près, il avance au pas de combat ; ceux qui visent le même adversaire se répartissent autour de lui (`ENCERCLER`), et les siens trop près le repoussent (`ECARTEMENT` 1,3 m) ;
+- à portée de son arme, il frappe quand sa pause est finie (0,7 s + jusqu'à 1,5 s, moins s'il est adroit) et tourne autour en attendant ; il pare ou esquive les coups qui viennent selon son adresse (comme en M1 : 0,1 + (force − 20) ÷ 80, entre 0,08 et 0,6) ;
+- **contre toi, deux au plus frappent à la fois** (`ASSAILLANTS`) : les autres attendent leur tour en tournant autour. Sinon, à quatre contre un, on ne reprend jamais la main.
+
+**Les arcs et les javelots tirent** :
+- l'archer tire de 3,5 à 16 m (10 flèches), le lanceur de 3,5 à 10 m (2 javelots, puis il pique avec comme d'une lance) ;
+- le trait part au bon moment du geste (`tirer_arc`, et un nouveau geste `lancer_javelot` qui lâche le javelot tenu), vole droit (26 m/s, 15 m/s) avec une erreur de visée selon l'adresse, et touche le premier adversaire qu'il croise ;
+- on l'évite en esquivant, ou en levant la garde de face : un bouclier l'arrête toujours, sans bouclier une fois sur deux ;
+- les flèches et javelots en vol se voient : de petits objets peints (`Batiments.TRAIT`) posés à 1,25 m du sol, tournés selon leur cap ;
+- toi aussi : avec un arc ou des javelots en main, F tire sur le brigand le plus proche s'il est entre 3,5 et 18 m.
+
+**Tomber, fuir, finir.**
+- À zéro, on tombe : à terre, ou mort (selon les mêmes chances qu'avant, `Combat.SURVIE_NOUS` et `SURVIE_EUX`) ; le joueur n'est jamais qu'à terre. Chaque chute fait baisser le moral du camp (`Combat.perte`) ; sous `Combat.MORAL_FUITE`, ses survivants s'enfuient en courant.
+- La bataille finit quand un camp n'a plus personne debout. Si tu t'éloignes à plus de 30 m de tout brigand debout, tu romps le combat (ta bande te suit) : c'est une défaite, sans être assommé.
+- Tombé, tu restes à terre et l'on voit la suite trois secondes ; puis le reste est tiré comme avant (`Combat.poursuivre`). De même au bout de 150 s.
+- Puis l'après-bataille de `Brigands` (butin, prisonniers, renom, pertes de la bande, blessure mortelle possible en cas de défaite) : il n'a pas changé.
+
+**Pour que le héros tienne** : les coups que reçoit le joueur sont réduits de 40 % (`Bataille.BLESSURE_JOUEUR`), et touché, il ne chancelle que 0,22 s (`Melee.CHANCELLE_JOUEUR`, 0,4 s pour les autres). Sa santé dans la bataille est celle de son corps : le bandeau la montre.
+
+| Fichier | Rôle |
+|---|---|
+| `Bataille.java` (nouveau) | la bataille en direct : les combattants, l'ordinateur (approcher, encercler, frapper, tirer), les traits, les chutes, le moral, la fin |
+| `Combat.java` | `engager` (une bataille prête à jouer, moral et tactique gardés), `poursuivre` (la suite tirée tour par tour, utilisée aussi par `resoudre`), `perte` |
+| `Brigands.java` | `attaquer` engage la bataille au lieu de la résoudre |
+| `Melee.java` | `blesser` (un coup ou un trait qui touche), `arreter` (un trait paré ou esquivé), les javelots au profil hast, `CHANCELLE_JOUEUR` |
+| `FirstScreen.java` | `piloter` lance la bataille et y envoie F, clic, Ctrl ; pendant elle, la bande ne suit plus et les touches de la vie courante se taisent (`actionsHorsCombat`) ; les traits en vol (`trait`) |
+| `Batiments.java` | l'objet `TRAIT` (flèche, javelot) |
+| `animations.txt` | `lancer_javelot` |
+
+Essai m25 `PERSO=1 BRIGANDS2=1` (`EssaiBrigands`) : le joueur à l'épée et sa bande (dont un archer) contre un campement de 4 brigands, dont un archer et un lanceur de javelots :
+- avec la bande : victoire en 6 s, 5 traits tirés (4 au but), 3 brigands tombés et le dernier en fuite ; puis l'après-bataille habituel (victoire, butin) ;
+- seul (`SEUL=1`, brigands renforcés) : avant les réglages, le joueur tombait en 2,5 s, sans cesse chancelant sous quatre adversaires ; après (deux assaillants au plus, coups reçus réduits, chancellement court), il l'emporte de justesse en 9 s à 0,22 de santé.
+
+**Limites.**
+- Les combattants ne contournent pas les obstacles avec un chemin (ils glissent le long) ; la bataille se passe en terrain dégagé, au campement ou sur la route.
+- Pas de formation ni d'ordres à la bande (« tenez la ligne », « suivez-moi ») : chacun se bat pour soi. Ce sera pour les batailles rangées.
+- Les traits volent à hauteur d'homme, sans courbe ; un bouclier n'est connu que pour le joueur (les brigands et la bande n'en portent pas encore en main).
+- Pas encore de barres de santé au-dessus des combattants (M5).
+
+### Lot M3 — le tour par tour (fait le 2026-11-27)
+
+**Y** bascule entre le temps réel et le tour par tour, à tout moment. En tour par tour, hors combat, rien ne change : on marche, on parle, on travaille en temps réel. Mais dès qu'un combat est en cours (la bataille contre les brigands, ou un villageois qui se bat contre toi à moins de 12 m), **le temps se fige** :
+- plus rien ne bouge : les combattants, leurs gestes, les flèches en vol, les villageois, l'heure du jour ;
+- le bandeau dit « À toi » et rappelle les gestes ; puis, pour chaque adversaire à moins de 4 m (`MENACE`, au plus 4 lignes), ce qu'il fait : « frappe dans 0,19 s » (avec « garde maintenant (parade parfaite) » quand le coup tombe dans moins de 0,22 s, ou « hors de portée »), « est en garde », « chancelle : frappe-le », « esquive », « se remet de son coup » ; et les flèches et javelots qui arrivent sur toi (« Une flèche arrive dans 0,23 s »).
+
+Tu choisis ton geste : **F ou clic gauche** (frapper), **clic droit** (lever la garde), **Ctrl** (esquiver), **ZQSD** (marcher), ou **Entrée** (attendre). Le monde joue alors **une seconde** (`FirstScreen.TOUR`), avec les mêmes règles qu'en temps réel, puis se fige de nouveau. Une touche de marche tenue enchaîne les tours.
+
+C'est le même moteur au ralenti : rien n'est calculé autrement. Le tour par tour sert à lire le combat. Le coup qui vient se voit (et dans combien de temps), donc on peut placer une parade parfaite, esquiver au bon moment, ou frapper un adversaire qui chancelle.
+
+**Comment.** `FirstScreen.tempsDuJeu` donne le temps de l'image au jeu : tout le temps en temps réel ou hors combat ; en tour par tour, ce qui reste du tour en cours, et zéro entre deux tours. Ce temps-là passe à `piloter` (le joueur, la bataille), à `errer` (les gestes de tous), à `Habitants`, aux bêtes, aux incendies, aux objets animés et à la météo. L'interface, la caméra et la musique gardent le vrai temps. Un geste choisi pendant que tout est figé (`agi`) lance le tour suivant.
+
+| Fichier | Rôle |
+|---|---|
+| `FirstScreen.java` | `tourParTour`, `tourReste`, `TOUR` ; `tempsDuJeu`, `fige`, `combatEnCours` ; la touche Y, Entrée ; `aToi` (le bandeau figé) |
+| `Melee.java` | `tous()` : les combattants, pour dire ce qu'ils préparent |
+
+Essai m25 `PERSO=1 BRIGANDS2=1 TPT=1` : la bataille de M2 en tour par tour.
+- 7 tours d'une seconde de jeu exactement ; à chacun, 0,4 s réelle de pause où ni le temps de la bataille ni la position des brigands n'ont bougé (7 sur 7).
+- Le bandeau figé a montré « Faeia (1,1 m) frappe dans 0,19 s : garde maintenant (parade parfaite) », « Saewen (1,3 m) chancelle : frappe-le », « Un javelot arrive dans 0,23 s ».
+- La bataille va jusqu'au bout (victoire en 14 s de jeu) et l'après-bataille suit.
+
+**Limites.**
+- Le geste se choisit au clavier comme en temps réel : on ne désigne pas sa cible à la souris (on frappe le plus proche devant soi).
+- Le tour dure toujours une seconde ; pas de « tour plus court » pour une parade fine.
+- Pas encore de marque au sol ni d'arc au-dessus de l'adversaire qui prépare un coup : ce sera la lisibilité (M5). Pour l'instant, tout passe par le bandeau.
+- Les rixes du village passent aussi en tour par tour (même code), mais l'essai n'a joué que la bataille des brigands.
 
 ## La refonte de l'interface (avant la suite des fermes)
 
@@ -2403,10 +2609,7 @@ Essais m25 :
 - `CHAMPS=1` : il se termine maintenant par le jeu sans debug et par le menu Échap ;
 - `SON=1` : la musique est jouée pendant un essai.
 
-**Limites.**
-- La Phase 1 et la Phase 2 se montrent encore comme avant (K2).
-- La création du personnage a son écran depuis K3. Les vignettes et la famille visible viendront avec K4.
-- Pas encore de bruitages (K5).
+**Limites.** Levées ensuite par K2 (la barre de la création du monde), K3 (l'écran de création), K4 (les vignettes) et K5 (les bruitages).
 
 ### Lot K2 (début) — la barre de la création du monde (fait le 2026-11-17)
 
@@ -2542,3 +2745,247 @@ Pas encore fait : la vraie vue 3/4 de la ville, rendue par le moteur du monde av
 Pour tester dans m25 :
 - `PERSO=1`, avec `EssaiPerso`, étapes 390 à 399. L'essai joue la création sur le monde d'essai, retouche l'apparence, entre dans le monde et vérifie le personnage. Il prend 2 à 3 minutes, sans recréer de monde ;
 - `MENU=1` et `BARRE=1` : la terre ne dure plus que 500 Ma dans l'essai, pour environ 35 s en tout.
+
+### Lot K5 — les bruitages (fait le 2026-11-24)
+
+**Les fichiers.** 82 bruitages WAV, fabriqués par `outils/bruitages.py` (synthèse numpy/scipy, 44,1 kHz, mono, graines fixes) dans `assets/sons` :
+- l'interface : clic, survol, page, valider, pièces ;
+- les pas, 3 ou 4 variantes par sol : terre, herbe, pierre, neige, boue, eau ;
+- les métiers : hache, scie, enclume, marteau, pioche, ciseau, pelle, faux, soufflet, eau versée, plouf, cloche ;
+- le combat : lame qui fend l'air, épées qui se croisent, coup, bouclier, arc, chute ;
+- les objets : portes, toc, coffre, feu qu'on allume ;
+- 5 ambiances en boucle sans couture : vent, pluie, oiseaux, grillons, feu.
+
+`Sons.effet(nom, volume, hauteur, pan)` tire au hasard une variante (`nom_1.wav`, `nom_2.wav`…) : deux pas de suite ne sonnent pas pareil. `Sons.boucle(nom, volume)` lance, règle ou arrête une ambiance.
+
+**Les gestes.** Une animation de `animations.txt` peut porter `son=NOM@IMAGE` : le son part quand le geste arrive à cette image. `outils/sons_animations.py` pose ces marques sur 52 gestes, à partir du moment du choc (de 0 à 1) ; on règle la table `SONS` et on relance. Un geste joué une fois s'arrête en atteignant sa dernière image : le son est donc posé au plus sur l'avant-dernière.
+
+**Le monde** (`Bruits`, appelé à chaque image par `FirstScreen`, seulement quand la vue est près du sol) :
+- le volume baisse avec la distance : moitié à `DEMI_DISTANCE` (7 m), rien au-delà de `PORTEE` (35 m) ;
+- le son passe à gauche ou à droite selon l'écran (et la rotation de la vue), en douceur : `x / √(x² + LARGEUR_STEREO²)` ;
+- seuls les `PAS_MAX` (4) marcheurs les plus proches, à moins de `PORTEE_PAS` (15 m), font sonner leurs pas. Le son dépend du sol : eau, neige, rue, boue (sol mouillé), herbe, sinon terre ;
+- les ambiances suivent la météo locale, le jour et la nuit, et les feux proches. Elles montent et descendent en `LISSAGE` (1,5 s) ;
+- l'argent qui change fait sonner les pièces.
+
+Pour tester dans m25 : `PERSO=1 SON=1 K5=1`. Après la création, l'essai forge, marche, frappe, pare, tire à l'arc, ouvre une porte et gagne 25 pièces. La trace écrit `EFFET nom vol pan` et `BOUCLE nom commence`. Dernier essai : 262 pas en 28 s (au lieu de 1 221 avant la limite) ; tous les gestes ont sonné.
+
+## La lumière (lot L, décidé le 2026-11-24)
+
+Le but : des ombres et une lumière qui donnent du volume au monde, dans notre pixel art. Une image de Voxborn sert de référence de style, rien de plus. Six lots :
+- L1 : les ombres portées par le soleil ;
+- L2 : l'occlusion ambiante (le noir au pied des choses) ;
+- L3 : les volumes éclairés d'un côté, selon le soleil ;
+- L4 : l'étalonnage des couleurs (lumière chaude, ombres froides, teintes de l'heure) ;
+- L5 : les effets d'écran (flou de maquette en haut et en bas, halo, coins assombris) ;
+- L6 : la vie dans l'air (poussière dorée, lucioles, fenêtres éclairées).
+
+### Lot L1 — les ombres portées (fait le 2026-11-24, v2 le même jour)
+
+**Le principe : un masque de plafonds** (`Ombres.java`, `shaders/ombre.frag`). Le masque a un pixel par pixel du sol : le même cadre que `RenduTuiles`, qui donne `vueX`, `vueY`, `vueEchelle`. Les bords tombent donc sur la grille du pixel art.
+- Chaque pixel du masque ne dit pas seulement « ombre ou pas » : il garde le **plafond** de l'ombre, la hauteur (en mètres, jusqu'à `HAUTEUR_MAX` 16 m) sous laquelle tout est à l'ombre à cet endroit.
+- Une chose est un volume (un prisme pour une boîte, un cylindre pour un tronc ou un corps). Seules les arêtes tournées à l'opposé du soleil jettent une ombre : un quadrilatère qui part de l'arête (plafond = la hauteur de la chose) et finit au bout de l'ombre (plafond 0). Le plafond descend en ligne droite entre les deux.
+- Le masque garde le plus haut plafond (mélange `MAX`) : deux ombres qui se croisent ne font pas plus noir.
+- Le sol est à l'ombre si le plafond est au-dessus de lui. Sur les `PENOMBRE` (0,3 m) derniers mètres, c'est-à-dire au bout des ombres, c'est tramé (Bayer 4×4).
+- L'ombre est posée sur le sol avant les sprites : la couleur y est multipliée par une teinte froide (`TEINTE` 0,42 ; 0,46 ; 0,66) à `FORCE` (0,85).
+
+**Les ombres montent sur les murs et les personnages** (`shaders/vegetation.frag`, `ombrer`). Un pixel de sprite à la hauteur z est à l'ombre si le plafond, au point du sol juste sous lui, dépasse z. Ce que reçoit le sprite (`u_recoit`) :
+- Un personnage ou une bête (1) : le point du sol est son pied (`u_pied`). La hauteur du pixel est sa distance au pied à l'écran, ramenée en mètres (÷ cos 30°). Un passant qui entre dans l'ombre d'une maison s'assombrit ; à cheval, ou au soleil rasant, seules ses jambes peuvent être à l'ombre.
+- Un bâtiment (2) : `Batiments` donne avec chaque image la hauteur de chaque pixel (texture `hauteurs`, rouge au dixième de mètre). Le point du sol est à `hauteur × cos 30° / mètres par pixel` sous le pixel.
+- Les arbres et le feu ne reçoivent pas d'ombre portée (une couronne se mettrait à l'ombre d'elle-même). Leur lumière suit le soleil (plus bas).
+- `Vegetation.recevoirOmbres` coupe la réception, pour comparer.
+
+**Les formes.**
+- Feuillu ou sombre : le tronc, puis la couronne, un cylindre qui flotte de la hauteur du tronc à 1,3 × le rayon au-dessus. Taille et rayon sont tirés de la graine, comme dans `arbre.frag`.
+- Conifère : le tronc et trois disques de plus en plus petits.
+- Arbre mort : le tronc et un petit disque.
+- Buisson et rocher : des cylindres pleins.
+- Bâtiment :
+  - les murs, une boîte réduite de `RETRAIT` (0,12 m) pour que le pied des murs ne s'ombre pas lui-même ;
+  - le faîte (`murs + profondeur/2 × tan(pente)`), une lame fine le long du toit : elle met à l'ombre le pan tourné à l'opposé du soleil ;
+  - la tour (4,5 m de plus que les murs) et sa flèche.
+  - On saute les ponts, les ailes et les roues de moulin, les feux et les loups.
+- Personnage : un cylindre de 1,75 m (1,2 m pour un enfant), plus haut à cheval, qui ne se fait pas d'ombre à lui-même.
+- Bête : sa hauteur (`HAUTEUR_BETE`) et son rayon.
+
+**Les pentes.** Sous un personnage ou une bête, on mesure la pente du sol (`RenduTuiles.solMetres`, à 1,5 m vers l'est et le nord, bornée à `PENTE_MAX` 1,2 ; mise en cache tant qu'il n'a pas bougé d'un mètre).
+- L'ombre s'allonge quand le sol descend dans son sens et raccourcit quand il monte : `longueur / (1 + pente × longueur)`.
+- Le bout de l'ombre est posé à la bonne hauteur à l'écran (`RenduTuiles.pixelsAltitude`).
+- Les arbres et les bâtiments gardent un sol plat.
+
+**La lumière suit le soleil.**
+- Le relief : `tuile.frag` et `surface.frag` prennent `u_lumiere`, la direction du soleil dans le cadre (`RenduTuiles.soleil`).
+- Les arbres : `arbre.frag` prend `u_lumiere`, en x à droite, y en haut de l'écran, z vers nous.
+- Les bâtiments : `Batiments.eclairer` arrondit le soleil à un cran (16 directions autour, 12° de hauteur). Il refait les images à chaque changement de cran et montre l'ancienne tant que la nouvelle n'est pas prête (`dernieres`).
+  - Au soleil, l'image n'a plus d'ombre peinte au sol ni d'ombre propre : elle garde un modelé doux (`MODELE_FOND` 0,38 à l'ombre, + `MODELE_SOLEIL` 0,42 face au soleil).
+  - Les ombres sur le bâtiment viennent toutes du masque, comme sur le sol : le côté à contre-jour, le pan de toit opposé, l'ombre de la tour, celle du voisin. Il n'y a donc pas de double assombrissement, et l'ombre sur un mur a la même teinte que sur la rue.
+- La nuit, sous un soleil trop bas, ou sans ombres (`Ombres.actif`), tout revient à la lumière d'atelier : du haut à gauche, avec l'ombre peinte au sol des bâtiments.
+
+**Le soleil.** Il vient de `Meteo.soleil` : sa course suit l'heure et la longitude. L'ombre s'efface quand il descend sous `SOLEIL_HAUT` (sinus 0,14), et le ciel couvert en ôte jusqu'à la moitié (`COUVERT_EFFACE`, nuages + brouillard + pluie). La tache d'ombre peinte sous les arbres (`arbre.frag`, `u_ombreSol`) ne revient que quand le soleil ne fait plus d'ombre : la nuit, ou par ciel bas.
+
+**Essai m25** `PERSO=1 OMBRES=1` (classe `EssaiOmbres`), ville 994, latitude 32° : une ombre de 0,4 m par mètre à midi, 1,7 m à 8 h, 3,2 m à 17 h, plus rien à 19 h (soleil couché).
+- À 8 h, la vue étant tournée de 45°, le soleil est derrière la grande salle : sa façade est à contre-jour, de la même teinte que l'ombre dans la rue, et les passants devant elle sont à l'ombre.
+- À 17 h, l'ombre du voisin monte au pied de sa façade.
+- Dans le pré à 16 h, les chevaux et la lisière jettent leur ombre sur l'herbe.
+- Images par seconde dans le village, sans / avec ombres : 275 / 262 à 8 h, 285 / 279 à 17 h.
+- Juste après un changement de cran du soleil, toutes les images de bâtiments sont refaites (247 / 191 à midi, juste après le saut d'heure).
+
+**Limites qui restent.**
+- ✔ Les personnages suivent le soleil depuis L8, et les bâtiments ont leur ombre propre depuis L9.
+- Arbres et bâtiments supposent un sol plat sous leur ombre.
+- Un passant n'est à l'ombre que d'après son pied : le haut d'un corps penché ou d'un cavalier qui dépasse l'ombre est approché par sa hauteur à l'écran.
+- Le soleil tourne par crans pour les bâtiments (16 directions) ; depuis L12, l'image passe de l'une à l'autre en fondu.
+
+### Lots L2 à L6 — occlusion, reflets, couleur de l'heure, écran, air (faits le 2026-11-24)
+
+**L2 — l'occlusion ambiante** (`Ombres`, vert du masque ; `ombre.frag`). Le sol s'assombrit là où le ciel est caché. Cela ne dépend pas du soleil : on la voit aussi par temps couvert et la nuit.
+- Au pied des murs : une bande de `AO_BANDE` (1,1 m), pleine contre le mur, nulle au bout. La tour a la sienne.
+- Sous les couronnes des arbres, des buissons et des rochers : un disque, plus sombre près du tronc.
+- Sous les pieds des passants et des bêtes : une petite tache.
+- Le masque garde le plus fort (mélange `MAX`). La teinte est `AO_TEINTE` (gris un peu froid) à `AO_FORCE` (0,45), tramée en 5 crans.
+- `Ombres.occlusion` la coupe.
+
+**L3 — les corps éclairés par le soleil** (`vegetation.frag`, `ombrer`). Les personnages et les bêtes gardent leur lumière peinte, mais quand ils sont au soleil :
+- le bord de leur silhouette tourné vers le soleil s'éclaire (`REFLET` 0,85, `REFLET_COULEUR` chaud) ;
+- le bord opposé s'assombrit un peu.
+- On regarde, 1,5 pixel vers le soleil dans l'image du sprite (sans sortir de sa case), s'il y a du vide.
+- Pas de reflet à l'ombre ni sous un nuage.
+- Les arbres, le relief et les bâtiments suivent déjà le soleil (L1).
+
+**L4 — la couleur de l'heure** (`Etalonnage.java`, `etalonnage.frag`). Tout l'écran est multiplié par la couleur du soleil :
+- presque blanche quand il est haut (`MIDI`) ;
+- dorée quand il est bas (`DOREE`, de `DORE_DEBUT` sinus 0,42 à `DORE_PLEIN` 0,05) ;
+- un peu froide par ciel couvert (`GRIS`).
+
+Les ombres gardent une teinte froide :
+- `Ombres` divise leur teinte par la couleur du soleil, et passe à `TEINTE_DOREE` (plus bleue) au soleil bas.
+- Au soir, la pierre au soleil est chaude et l'ombre bleue.
+- Le ciel (`ciel.frag`, `u_doree`) ne pose plus son voile orange quand l'étalonnage est actif. Le crépuscule et la nuit restent au ciel.
+
+**L5 — l'écran** (même passe).
+- Un vignettage (`VIGNETTE` 0,22, les coins assombris).
+- Un léger voile au loin (`VOILE` 0,06, en haut de l'écran, au-dessus de `VOILE_BAS`) : bleuté le jour, doré le soir, sombre la nuit, plus épais dans le brouillard.
+- Les deux sont tramés à la taille des pixels du monde.
+- Pas de flou (tilt-shift) : il effacerait le pixel art.
+- `Etalonnage.actif` coupe L4 et L5.
+
+**L6 — la vie dans l'air.** Le ciel avait déjà la pluie, la neige, les lucioles, les moucherons, le pollen et les papillons. Deux choses s'ajoutent :
+- **Les ombres des nuages** (`nuage.frag`, la carte des nuages d'`Ombres`) :
+  - Mêmes taches que le passage des nuages de `ciel.frag`, poussées par le vent.
+  - Plus le ciel est couvert, plus elles couvrent : 0,27 de nuages, environ 4 points du sol sur 10.
+  - Sous un nuage, le soleil ne fait plus d'ombre nette : sol, murs et passants prennent une même demi-ombre (`NUAGE_OMBRE` 0,42), la lumière diffuse.
+  - Le bord est net, avec une frange tramée.
+  - La carte est calculée une fois par image au 1/8ᵉ de l'écran (`PAS_NUAGES`), puis lue par le sol et les sprites. Calculée pour chaque pixel, elle coûtait la moitié des images.
+- **Les feuilles d'automne** (`ciel.frag`, `u_feuilles`) :
+  - De 0,62 à 0,84 de l'année.
+  - Une feuille rousse, dorée ou brune tombe en tournoyant, poussée par le vent.
+  - Il y en a plus en forêt (`feuillage` 1), moins en prairie (0,6), en taïga ou en savane, et plus encore par vent fort.
+
+**Essai m25** `PERSO=1 OMBRES=1` (`EssaiOmbres`) :
+- Captures à 8 h, 12 h, 17 h et 19 h ; « sans » coupe tous les lots L, « avec » les allume. Puis le pré à 16 h, l'automne (0,75 : 0,8 de feuilles), et le ciel dégagé (pas d'ombre de nuage).
+- **Le coût**, au même endroit à 17 h : rien / + ombres, nuages, reflets / + occlusion / + étalonnage.
+  - Dernière mesure : 236 / 218 / 205 / 197 images par seconde, soit −17 % en tout.
+  - Les mesures varient d'un lancement à l'autre : de −4 % à −20 %.
+
+**Limites.** Toutes levées par les lots L7 à L12 (plus bas).
+
+### Lots L7 à L12 — les limites levées (faits le 2026-11-27)
+
+Avant les loups (M4), on a repris toutes les limites listées ci-dessus.
+
+**L7 — les lumières de la nuit** (`Lueurs.java`, nouveau) :
+- **Les fenêtres s'allument**, maison par maison, selon l'heure (`PARTS`) : presque toutes le soir (0,85 à 19 h), de moins en moins dans la nuit (0,15 à minuit), quelques-unes avant l'aube. Le tirage vient de la graine du plan : une maison qui veille veille toutes les nuits à la même heure.
+  - Elles s'allument quand `Ciel.nuit` passe `NUIT_DEBUT` (0,05), pleinement à `NUIT_PLEINE` (0,5).
+  - Pas de lumière dans une maison en ruine, en feu, ni dans un bâtiment qui n'est pas une maison (style au-delà de `HALLE`).
+- **La vitre allumée est peinte dans le sprite** (`vegetation.frag`, `allumer`, couleur `VITRE`) : elle reste cachée derrière un arbre ou un passant. `Batiments` marque les pixels de vitre dans le vert de la texture des hauteurs.
+- **Le halo** est un flou des vitres (`Batiments.lueur` : deux passes de boîte de `LUEUR_RAYON` 6 pixels, image plus large de `LUEUR_MARGE` 13). Il est posé en lumière ajoutée après le ciel et l'étalonnage, pour briller dans le noir (`HALO_FENETRE`, `FORCE_FENETRE` 0,4). Il déborde un peu sur ce qui est devant ; c'est accepté.
+- **Les feux de camp** (style `FEU`, les brigands) ont un halo rond qui vacille : `RAYON_FEU` 8 m, `FORCE_FEU` 0,55.
+- **La nuit, les bâtiments sont peints sous une « lune »** (`Vegetation.LUNE`, haute et de biais, sans ombre au sol), plus à la lumière d'atelier : leurs images gardent hauteurs et vitres.
+
+**L8 — les personnages et les bêtes au soleil** (`Peintre`) :
+- Ils sont peints à l'un de quatre crans de lumière (`LUMIERES`) : soleil haut à gauche (0, la lumière d'avant, gardée pour la création et les vignettes), haut à droite (1), bas à gauche (2), bas à droite (3). Le soleil est « bas » sous `SOLEIL_BAS` (sinus 0,42).
+- `Vegetation.eclairer` donne le cran ; la nuit, c'est le cran 0.
+- Quand le cran change, chaque planche est repeinte en arrière-plan ; en attendant, on montre la dernière (`dernieres`, `dernieresBetes`) : personne ne disparaît.
+
+**L9 — les ombres propres des bâtiments** (`Batiments.peindre`) :
+- Le masque d'Ombres est un plafond posé au sol : il ne sait pas ce qui flotte (un débord de toit au-dessus d'un mur).
+- En peignant l'image au soleil, chaque pixel lance un rayon vers le soleil (`dansOmbre`) : débord, cheminée, appentis, tonneaux et tour font leur ombre sur le bâtiment lui-même.
+- L'ombre propre n'assombrit pas l'image : elle va dans le bleu de la texture des hauteurs (`Rendu.propres`), et `vegetation.frag` garde la plus forte des deux ombres (masque ou propre), jamais l'une sur l'autre.
+
+**L10 — l'occlusion du relief et du bas des murs** :
+- `relief.frag` (`occlusion`) : sur huit directions, à `OCC_PRES` (1,6 m) et `OCC_LOIN` (4,5 m), ce qui monte plus vite devant que derrière. Une pente régulière ou une crête ne compte pas ; le pied d'une falaise ou le fond d'un vallon s'assombrit (`OCC_FORCE` 0,3, par quarts tramés, seulement de près).
+- `vegetation.frag` : le bas des murs prend l'occlusion du sol à son pied (vert du masque), qui s'efface à `MUR_AO_HAUT` (0,9 m).
+
+**L11 — la poussière dorée** (`ciel.frag`, `u_poussiere`) :
+- Un grain par case de 1,4 m au plus. Il dérive avec le vent, monte et descend lentement, et scintille quand il prend la lumière.
+- Un peu en plein jour (`POUSSIERE_JOUR` 0,3), beaucoup au soleil bas (sous `SOLEIL_DORE`, sinus 0,35). La couleur passe de `POUSSIERE_MIDI` à `POUSSIERE_SOIR`, plus chaude.
+- Rien la nuit, sous la pluie ni sous un ciel couvert. Plus dans le désert (0,9) et la savane (0,7), moins en montagne (0,35).
+
+**L12 — les petits défauts** :
+- **Le fondu des bâtiments** (`Batiments.ancienne`, `fondu`) : quand le soleil change de cran, la nouvelle image remplace l'ancienne en `FONDU` (1,2 s) au lieu de sauter. L'opacité du sprite s'applique maintenant après les ombres.
+- **Le voile des nuages** (`ciel.frag`) s'assombrit sous les mêmes nuages que ceux qui font l'ombre au sol : même bruit, même seuil (`0,62 − 0,35 × couverture`).
+
+**Essai m25** `PERSO=1 NUIT=1` (`EssaiNuit`) :
+- Le village à 19 h 30, 21 h, 23 h 48, 2 h, 6 h, 8 h, 12 h et 16 h 30 : 15, 14, 4 puis 1 maison allumée, aucune de jour.
+- Puis un campement de brigands à 22 h (le halo du feu), une montagne et une taïga à 15 h (le relief).
+- Un petit programme à part peint un même personnage et une vache aux quatre crans de lumière.
+
+**Limites qui restent** :
+- Le halo des fenêtres déborde sur un toit ou un arbre placé devant.
+- Les personnages changent de cran d'un coup : pas de fondu, contrairement aux bâtiments.
+- La lune ne fait pas d'ombre.
+
+## Ce qui reste à faire (relevé le 2026-11-28)
+
+Cette liste remplace les « reste à faire » éparpillés plus haut. Les lots faits sont décrits dans leurs sections.
+
+### Les gros chantiers, dans l'ordre
+1. **Combat en action** :
+   - M4, les loups en meute, la nuit et en forêt, sur le moteur de mêlée ;
+   - M5, la lisibilité : barres de santé et d'endurance, éclat des coups et des parades, sons selon l'arme, petits tremblements, duels des rivaux Nemesis.
+2. **Batailles rangées** à la Total War (14.5) : des groupes qui pensent, la formation, des ordres limités (voix, cors, messagers), le joueur comme un groupe parmi d'autres.
+3. **Noblesse complète** (14.6) :
+   - comtes et barons entre le roi et le joueur, qui sont de vraies personnes, comme les vassaux du joueur ;
+   - la guerre simulée pendant la partie : sièges, villes qui changent de royaume sur la carte ;
+   - élections et guerres civiles menées par les PNJ ;
+   - mariages arrangés, dots et alliances.
+4. **Bâtir une ville** (14.7) : maisons (pour soi ou à louer), rues, place ; fonder un village hors de toute ville.
+5. **Villes organiques**, phases 5 à 7 : mobilier selon le besoin, villageois qui construisent ce qui manque, cache disque.
+6. **Tutoriel en jeu** : suspendu.
+
+### Les petites limites, par thème
+- **Combat** :
+  - un coup ne touche qu'une cible, même à deux mains ;
+  - les combattants ne contournent pas les obstacles ;
+  - les PNJ n'ont pas de bouclier en main ;
+  - pas d'ordres à la bande ;
+  - en tour par tour, on ne choisit pas sa cible à la souris, et le tour dure toujours une seconde.
+- **Vie des villageois** :
+  - leurs achats ne passent pas par les stocks de la ville ;
+  - pas de geste de paie à l'écran ;
+  - pas d'intérieurs ;
+  - le rival n'agit pas contre toi ;
+  - les étapes des notables restent résumées.
+- **Famille** :
+  - pas de petits-enfants ;
+  - on ne choisit pas le conjoint de ses enfants ;
+  - un enfant reste enfant à l'écran tant que son corps n'est pas refait.
+- **Fermes** :
+  - on n'achète pas de bête au marché d'un village ;
+  - le chemin vers les champs est une ligne droite ;
+  - le champ ne garde pas trace du travail ;
+  - on ne choisit pas la sorte de culture ;
+  - les champs ne sont pas aplanis.
+- **Ville** :
+  - les ouvriers de ton atelier n'ont pas de corps ;
+  - un plan de ville régénéré peut chevaucher ton bâtiment.
+- **Lumière** :
+  - le halo des fenêtres déborde sur ce qui est devant ;
+  - les personnages changent de cran de lumière sans fondu ;
+  - la lune ne fait pas d'ombre.
+- **Interface** :
+  - pas de menu de réglages ;
+  - les vignettes de la création ne sont pas en vraie vue 3/4.
+
+### Choix assumés
+- Les autres villes ne tournent que quand on y passe.
+- Les mers et la navigation viendront plus tard.

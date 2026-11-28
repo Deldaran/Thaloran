@@ -34,6 +34,13 @@ uniform float u_moucherons;
 uniform float u_pollen;
 uniform float u_papillons;
 uniform vec3 u_soleil;
+// Lot L4 : 1 le ciel pose son voile doré, 0 l'étalonnage dore la lumière lui-même (multipliée).
+uniform float u_doree;
+// Lot L6 : les feuilles qui tombent en automne (0 à 1).
+uniform float u_feuilles;
+// Lot L11 : la poussière dorée qui flotte dans le soleil (surtout le matin et le soir) ; sa couleur, plus chaude au soleil bas.
+uniform float u_poussiere;
+uniform vec3 u_poussiereCouleur;
 
 varying vec4 v_color;
 varying vec2 v_texCoords;
@@ -98,10 +105,10 @@ void dessus(inout vec4 c, vec3 rgb, float a) {
 vec4 eclairage(float e) {
     vec3 doree = vec3(1.0, 0.55, 0.25), crepuscule = vec3(0.16, 0.12, 0.32), nuit = vec3(0.02, 0.03, 0.1);
     if (e > 0.2) return vec4(0.0);
-    if (e > 0.0) return vec4(doree, 0.18 * (1.0 - e / 0.2));
+    if (e > 0.0) return vec4(doree, 0.18 * (1.0 - e / 0.2) * u_doree);
     if (e > -0.12) {
         float k = -e / 0.12;
-        return vec4(mix(doree, crepuscule, k), mix(0.18, 0.5, k));
+        return vec4(mix(doree, crepuscule, k), mix(0.18 * u_doree, 0.5, k));
     }
     float k = clamp((-e - 0.12) / 0.12, 0.0, 1.0);
     return vec4(mix(crepuscule, nuit, k), mix(0.5, 0.66, k));
@@ -151,7 +158,10 @@ void main() {
         vec2 a = floor(w / u_art);
 
         float passage = fbm((w - u_vent * u_temps) / 260.0);
-        float ombre = smoothstep(0.3, 0.8, passage + u_nuage * 0.45 - 0.25) * u_nuage;
+        // Lot L12 : le voile s'assombrit sous les mêmes nuages que ceux qui font l'ombre au sol (nuage.frag : même bruit, même seuil),
+        // avec un bord à peine plus doux.
+        float seuilNuage = 0.62 - 0.35 * u_nuage;
+        float ombre = smoothstep(seuilNuage - 0.03, seuilNuage + 0.03, passage) * min(1.0, u_nuage * 6.0);
         float sombre = clamp(0.2 * u_nuage + 0.2 * u_pluie + 0.25 * u_orage + ombre * 0.3, 0.0, 0.7);
         dessus(c, vec3(0.05, 0.06, 0.1), sombre * u_local);
 
@@ -273,6 +283,40 @@ void main() {
                 if (rel == vec2(0.0)) dessus(c, vec3(0.15, 0.1, 0.08), 0.95 * u_local);
                 else if (rel.y == 0.0 && abs(rel.x) <= aile) dessus(c, couleur, 0.95 * u_local);
                 else if (rel.y == 1.0 && abs(rel.x) == 1.0 && aile == 2.0) dessus(c, couleur, 0.95 * u_local);
+            }
+        }
+
+        if (u_poussiere > 0.0) {
+            // Lot L11 : un grain par case de 1,4 m (au plus), qui dérive avec le vent, monte et descend lentement, et scintille
+            // quand il prend la lumière.
+            vec2 gw = w - u_vent * t * 0.15;
+            vec2 cel = floor(gw / 1.4);
+            float h = hasard(cel + vec2(43.0, 29.0));
+            if (h < u_poussiere * 0.3) {
+                vec2 p = (cel + 0.5 + 0.38 * vec2(sin(t * 0.21 + h * 70.0), sin(t * 0.17 + h * 23.0) + 0.3 * sin(t * 0.9 + h * 5.0))) * 1.4;
+                float eclat = pow(max(0.0, sin(t * (0.8 + h) + h * 90.0)), 3.0);
+                vec2 d = (gw - p) / u_art;
+                float halo = exp(-dot(d, d) / 2.5) * 0.22 * eclat * u_local;
+                c.rgb += u_poussiereCouleur * halo;
+                c.a += halo * 0.2;
+                if (floor(gw / u_art) == floor(p / u_art)) dessus(c, u_poussiereCouleur, (0.25 + 0.6 * eclat) * u_local);
+            }
+        }
+
+        if (u_feuilles > 0.0) {
+            // Une feuille par case de 3 m (au plus) : elle tombe en tournoyant, poussée par le vent, puis s'efface.
+            vec2 gw = w - u_vent * t * 0.5;
+            vec2 cel = floor(gw / 3.0);
+            float h = hasard(cel + vec2(13.0, 57.0));
+            if (h < u_feuilles * 0.45) {
+                float cycle = fract(t / (4.0 + h * 4.0) + h * 7.0);
+                vec2 bas = versMonde(vec2(0.0, -1.0)), cote = versMonde(vec2(1.0, 0.0));
+                vec2 p = (cel + 0.5) * 3.0 + bas * (cycle * 2.4 - 1.2) + cote * sin(t * 1.9 + h * 40.0) * 0.5;
+                vec2 rel = floor(gw / u_art) - floor(p / u_art);
+                vec3 couleur = h < u_feuilles * 0.15 ? vec3(0.8, 0.3, 0.1) : h < u_feuilles * 0.3 ? vec3(0.88, 0.62, 0.18) : vec3(0.55, 0.3, 0.12);
+                float vu = clamp(sin(cycle * PI) * 1.6, 0.0, 1.0);
+                bool large = sin(t * 7.0 + h * 20.0) > 0.0;
+                if (rel == vec2(0.0) || (large && rel == vec2(1.0, 0.0))) dessus(c, couleur, 0.95 * vu * u_local);
             }
         }
 

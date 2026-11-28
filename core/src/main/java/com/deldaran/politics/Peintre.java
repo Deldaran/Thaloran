@@ -24,6 +24,33 @@ public class Peintre {
     private static final int ALPHA_CAPE = 254;
     private static final double INCLINAISON = RenduTuiles.ANGLE_CAMERA;
     private static final double[] LUMIERE = normer(-0.62, 0.68, 0.38);
+    /**
+     * Lot L8 : les crans de lumière des personnages et des bêtes (repère de l'image : x à droite, y en haut, z vers nous) : 0 le
+     * soleil haut à gauche (la lumière d'atelier, celle des écrans de création), 1 haut à droite, 2 bas à gauche, 3 bas à droite.
+     */
+    static final double[][] LUMIERES = { LUMIERE, normer(0.62, 0.68, 0.38), normer(-0.78, 0.36, 0.5), normer(0.78, 0.36, 0.5) };
+    /** Lot L8 : sous cette hauteur (sinus), le soleil est « bas » : il éclaire de biais, l'ombre du corps est plus franche. */
+    static final double SOLEIL_BAS = 0.42;
+    /** Le cran voulu (Vegetation le règle) ; la lumière de l'atelier qui peint (chaque fil a le sien). */
+    private volatile int cran;
+    private double[] lumiere = LUMIERE;
+    /** Pour chaque personnage (clé sans la lumière), la clé de sa dernière image : on la montre pendant que la nouvelle se peint. */
+    private final Map<Long, Long> dernieres = new HashMap<>();
+    private final Map<Integer, Integer> dernieresBetes = new HashMap<>();
+
+    /** Lot L8 : le cran de lumière d'après le soleil (repère des bâtiments : x à droite, y en haut, z vers nous), ou 0 la nuit. */
+    public void eclairer(double[] soleil) {
+        cran = soleil == null ? 0 : (soleil[0] > 0.0 ? 1 : 0) + (soleil[1] < SOLEIL_BAS ? 2 : 0);
+    }
+
+    private Peintre avec(int c) {
+        lumiere = LUMIERES[c];
+        return this;
+    }
+
+    private static long avecLumiere(long cle, int c) {
+        return c == 0 ? cle : (cle ^ c * 0x5851F42D4C957F2DL) * 0x2545F4914F6CDD1DL + c;
+    }
     private static final double[] CAP = { 0, 180, 90, -90, 45, -45, 135, -135 };
     private static final int[] BAYER = { 0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5 };
 
@@ -68,27 +95,29 @@ public class Peintre {
         Long cle = (a.cle() * 1000003L ^ tenue.cle() ^ traits.cle()) * 4L + (a.femme ? 1 : 0) + (a.enfant ? 2 : 0);
         if (animation != null) cle = (cle * 31L + (animation.id + 1) * 0x9E3779B97F4A7C15L) * 11L + direction;
         Map<Long, Texture> reserve = animation == null ? cache : animations;
+        // Lot L8 : une image par cran de lumière ; en attendant la nouvelle, la dernière peinte.
+        long base = cle;
+        int c = cran;
+        cle = avecLumiere(base, c);
         Texture t = reserve.get(cle);
-        if (t != null) return t;
+        if (t != null) {
+            dernieres.put(base, cle);
+            return t;
+        }
         Future<int[]> travail = enCours.get(cle);
+        Long avant = dernieres.get(base);
+        Texture ancienne = avant != null ? reserve.get(avant) : null;
         if (travail == null) {
             long graine = a.graine;
             int espece = a.espece;
             boolean femme = a.femme, enfant = a.enfant;
             Tenue copie = new Tenue(tenue);
             Traits traitsCopie = new Traits(traits);
-            if (animation == null) enCours.put(cle, ouvrier.submit(() -> ateliers.get().peindre(graine, espece, femme, enfant, copie, traitsCopie)));
-            else enCours.put(cle, ouvrier.submit(() -> ateliers.get().peindreAnimation(graine, espece, femme, enfant, copie, traitsCopie, animation, direction)));
-            return null;
+            if (animation == null) enCours.put(cle, ouvrier.submit(() -> ateliers.get().avec(c).peindre(graine, espece, femme, enfant, copie, traitsCopie)));
+            else enCours.put(cle, ouvrier.submit(() -> ateliers.get().avec(c).peindreAnimation(graine, espece, femme, enfant, copie, traitsCopie, animation, direction)));
+            return ancienne;
         }
-        if (!travail.isDone()) return null;
-        long image = Gdx.graphics.getFrameId();
-        if (image != imageCourante) {
-            imageCourante = image;
-            envois = 0;
-        }
-        if (envois >= ENVOIS_PAR_IMAGE) return null;
-        envois++;
+        if (!travail.isDone() || !envoiPermis()) return ancienne;
         enCours.remove(cle);
         int[] pixels;
         try {
@@ -97,25 +126,16 @@ public class Peintre {
             throw new IllegalStateException(e);
         }
         int largeur = animation == null ? L * PAS : AL * animation.images, hauteur = animation == null ? H * DIRECTIONS * 2 : AH;
-        Pixmap p = new Pixmap(largeur, hauteur, Pixmap.Format.RGBA8888);
-        ByteBuffer octets = p.getPixels();
-        for (int k = 0; k < pixels.length; k++) {
-            int v = pixels[k];
-            octets.put(k * 4, (byte) (v >>> 24));
-            octets.put(k * 4 + 1, (byte) (v >>> 16));
-            octets.put(k * 4 + 2, (byte) (v >>> 8));
-            octets.put(k * 4 + 3, (byte) v);
-        }
-        t = new Texture(p);
-        t.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
-        p.dispose();
+        t = televerser(pixels, largeur, hauteur);
         reserve.put(cle, t);
+        if (dernieres.size() > 8192) dernieres.clear();
+        dernieres.put(base, cle);
         if (animation != null) {
             int[] haut = new int[animation.images];
             for (int k = 0; k < pixels.length; k++) {
                 if ((pixels[k] & 255) < 128) continue;
-                int c = (k % largeur) / AL;
-                haut[c] = Math.max(haut[c], AH - k / largeur);
+                int col = (k % largeur) / AL;
+                haut[col] = Math.max(haut[col], AH - k / largeur);
             }
             sommets.put(t, haut);
         }
@@ -126,6 +146,34 @@ public class Peintre {
             vieille.dispose();
             it.remove();
         }
+        return t;
+    }
+
+    /** Pas plus de ENVOIS_PAR_IMAGE textures envoyées à la carte graphique par image (sinon l'image saccade). */
+    private boolean envoiPermis() {
+        long image = Gdx.graphics.getFrameId();
+        if (image != imageCourante) {
+            imageCourante = image;
+            envois = 0;
+        }
+        if (envois >= ENVOIS_PAR_IMAGE) return false;
+        envois++;
+        return true;
+    }
+
+    private static Texture televerser(int[] pixels, int largeur, int hauteur) {
+        Pixmap p = new Pixmap(largeur, hauteur, Pixmap.Format.RGBA8888);
+        ByteBuffer octets = p.getPixels();
+        for (int k = 0; k < pixels.length; k++) {
+            int v = pixels[k];
+            octets.put(k * 4, (byte) (v >>> 24));
+            octets.put(k * 4 + 1, (byte) (v >>> 16));
+            octets.put(k * 4 + 2, (byte) (v >>> 8));
+            octets.put(k * 4 + 3, (byte) v);
+        }
+        Texture t = new Texture(p);
+        t.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
+        p.dispose();
         return t;
     }
 
@@ -144,6 +192,8 @@ public class Peintre {
         cache.clear();
         for (Texture t : animations.values()) t.dispose();
         animations.clear();
+        for (Texture t : betes.values()) t.dispose();
+        betes.clear();
         sommets.clear();
     }
 
@@ -176,7 +226,7 @@ public class Peintre {
 
     private static class Habits {
         Matiere haut, bas, linge, cuir, metal, cape, bois, maille, bouclier, lueur, fleche;
-        boolean chemise, tunique, robe, pantalon, bottes, ceinture, capuche, manteau, plastron, sac, braies, bande, casque, cotte, carquois;
+        boolean tunique, robe, pantalon, bottes, ceinture, capuche, manteau, plastron, sac, braies, bande, casque, cotte, carquois;
         boolean epee, outil, arc, bouclier2, lanterne, hache, lance, dague, baton;
         int droite = -1, gauche = -1;
     }
@@ -303,7 +353,6 @@ public class Peintre {
         h.bouclier = new Matiere(k[Tenue.BOUCLIER] >= 0 ? k[Tenue.BOUCLIER] : 9, 1.4, 3.0, 0.2);
         h.lueur = new Matiere(3, 6.6, 0.0, 0.0, LUEUR);
         h.fleche = new Matiere(3, 3.0, 2.6, 0.0);
-        h.chemise = t.porte(Tenue.CHEMISE);
         h.tunique = t.porte(Tenue.TUNIQUE);
         h.robe = t.porte(Tenue.ROBE);
         h.pantalon = t.porte(Tenue.PANTALON);
@@ -1265,6 +1314,10 @@ public class Peintre {
 
     private final double[] n = new double[3], loc = new double[3];
     private boolean interieur;
+    /** Le point d'ancrage (pixels depuis le bas) et l'ombre au sol (demi-axes en pixels) du rendu en cours ; une bête a les siens. */
+    private int ancre = ANCRE;
+    private double ombreL = 9.0, ombreH = 1.6;
+    private boolean modeBete;
 
     private int[] rendre(long graine, boolean avecCape, int L, int H) {
         int[] image = new int[L * H];
@@ -1277,7 +1330,7 @@ public class Peintre {
         for (int y = 0; y < H; y++) {
             for (int x = 0; x < L; x++) {
                 double px = (x + 0.5 - L / 2.0) * METRES_PIXEL;
-                double py = (H - ANCRE - y - 0.5) * METRES_PIXEL;
+                double py = (H - ancre - y - 0.5) * METRES_PIXEL;
                 ro[0] = px - rd[0] * 5.0;
                 ro[1] = py * haut[1] - rd[1] * 5.0;
                 ro[2] = py * haut[2] - rd[2] * 5.0;
@@ -1300,7 +1353,7 @@ public class Peintre {
                 if (gagnant < 0) continue;
                 profondeur[k] = meilleur;
                 Matiere m = matieres[gagnant];
-                double lambert = nm[0] * LUMIERE[0] + nm[1] * LUMIERE[1] + nm[2] * LUMIERE[2];
+                double lambert = nm[0] * lumiere[0] + nm[1] * lumiere[1] + nm[2] * lumiere[2];
                 double v = m.base + m.etendue * (0.7 * lambert + 0.2) + m.eclat * Math.pow(Math.max(0.0, lambert), 6.0);
                 v += (hasard(graine, x * 7 + gagnant * 131, y * 3) - 0.5) * 0.25;
                 if (dedans) v -= 2.6;
@@ -1310,7 +1363,9 @@ public class Peintre {
                 }
                 if (m.motif == MAILLES) v += ((x + y) & 1) == 0 ? 0.7 : -0.5;
                 else if (m.motif == LUEUR) v = m.base + (hasard(graine, x, y) - 0.5) * 0.6;
-                v -= Math.max(0.0, 0.45 - py * haut[1]) * 1.2;
+                // Le bas s'assombrit (l'ombre du corps) ; pour une bête, selon la vraie hauteur du point touché.
+                double hauteurPoint = modeBete ? ro[1] + rd[1] * meilleur : py * haut[1];
+                v -= Math.max(0.0, 0.45 - hauteurPoint) * 1.2;
                 indice[k] = v;
             }
         }
@@ -1346,9 +1401,11 @@ public class Peintre {
                 fini[k] = (rr << 24) | (gg << 16) | (bb << 8) | (decoupe[voisin] == CAPE ? ALPHA_CAPE : 255);
             }
         }
+        double centreOmbre = H - ancre - 0.5;
+        int y0 = Math.max(0, (int) Math.floor(centreOmbre - ombreH)), y1 = Math.min(H - 1, (int) Math.ceil(centreOmbre + ombreH));
         for (int x = 0; x < L; x++) {
-            for (int y = H - ANCRE - 2; y < H - ANCRE + 1; y++) {
-                double dx = (x + 0.5 - L / 2.0) / 9.0, dy = (y - (H - ANCRE - 0.5)) / 1.6;
+            for (int y = y0; y <= y1; y++) {
+                double dx = (x + 0.5 - L / 2.0) / ombreL, dy = (y - centreOmbre) / ombreH;
                 int k = y * L + x;
                 if (fini[k] == 0 && dx * dx + dy * dy < 1.0 && ((x + y) & 1) == 0) fini[k] = 0x00000060;
             }
@@ -1565,5 +1622,304 @@ public class Peintre {
     private static double[] normer(double x, double y, double z) {
         double l = Math.sqrt(x * x + y * y + z * z);
         return new double[] { x / l, y / l, z / l };
+    }
+
+    // ---------------------------------------------------------------- Lot J2 : les bêtes aux prés
+
+    public static final int MOUTON = 0, VACHE = 1, CHEVAL = 2, ANE = 3, SORTES_BETES = 4;
+    public static final String[] NOMS_BETES = { "mouton", "vache", "cheval", "ane" };
+    /** Les pelages de chaque sorte. Mouton : blanc à tête noire, crème, noir. Vache : brune, rousse, noire, pie, fauve. Cheval : bai, alezan, noir, gris, isabelle. Âne : gris (âne), brun (mule). */
+    public static final int[] PELAGES = { 3, 5, 5, 2 };
+    /** Une image de bête fait BL × BH pixels ; le sol, sous le milieu du corps, est à ANCRE_BETE pixels du bas. */
+    public static final int BL = 128, BH = 132, ANCRE_BETE = 32;
+    /** Les colonnes de la planche : debout, PAS_BETE images de marche, 2 images à brouter, couchée. Les rangées : les 8 directions. */
+    public static final int IMAGE_DEBOUT = 0, IMAGE_MARCHE = 1, PAS_BETE = 8, IMAGE_BROUTE = 9, IMAGE_COUCHEE = 11, IMAGES_BETE = 12;
+    private final Map<Integer, Texture> betes = new HashMap<>();
+    private final Map<Integer, Future<int[]>> betesEnCours = new HashMap<>();
+
+    /** La planche d'une bête (peinte en arrière-plan à la première demande : null en attendant). */
+    public Texture bete(int sorte, int pelage) {
+        int base = sorte * 16 + pelage, c = cran;
+        int cle = base + c * 4096;
+        Texture t = betes.get(cle);
+        if (t != null) {
+            dernieresBetes.put(base, cle);
+            return t;
+        }
+        Future<int[]> travail = betesEnCours.get(cle);
+        Integer avant = dernieresBetes.get(base);
+        Texture ancienne = avant != null ? betes.get(avant) : null;
+        if (travail == null) {
+            betesEnCours.put(cle, ouvrier.submit(() -> ateliers.get().avec(c).peindreBete(sorte, pelage)));
+            return ancienne;
+        }
+        if (!travail.isDone() || !envoiPermis()) return ancienne;
+        betesEnCours.remove(cle);
+        int[] pixels;
+        try {
+            pixels = travail.get();
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+        t = televerser(pixels, BL * IMAGES_BETE, BH * DIRECTIONS);
+        betes.put(cle, t);
+        dernieresBetes.put(base, cle);
+        return t;
+    }
+
+    /** Les mesures d'une sorte de bête, en mètres (x : en travers, y : en haut, z : vers la tête). */
+    private static final class Gabarit {
+        double corpsY, corpsX, corpsH, corpsZ;
+        double hanche, jambeX, jambeAvant, jambeArriere, jambeR, sabotR, pas, leve;
+        double[] cou, tete, broute;
+        double teteA, teteB, teteC, bascule, couR;
+        double longueur, largeur;
+    }
+
+    private static final Gabarit[] GABARITS = gabarits();
+
+    private static Gabarit[] gabarits() {
+        Gabarit m = new Gabarit();
+        m.corpsY = 0.56; m.corpsX = 0.21; m.corpsH = 0.2; m.corpsZ = 0.38;
+        m.hanche = 0.5; m.jambeX = 0.1; m.jambeAvant = 0.22; m.jambeArriere = -0.24; m.jambeR = 0.026; m.sabotR = 0.03; m.pas = 0.12; m.leve = 0.06;
+        m.cou = new double[] { 0, 0.62, 0.3 }; m.tete = new double[] { 0, 0.74, 0.5 }; m.broute = new double[] { 0, 0.14, 0.6 };
+        m.teteA = 0.07; m.teteB = 0.08; m.teteC = 0.12; m.bascule = 0.55; m.couR = 0.075;
+        m.longueur = 0.5; m.largeur = 0.24;
+        Gabarit v = new Gabarit();
+        v.corpsY = 1.0; v.corpsX = 0.31; v.corpsH = 0.38; v.corpsZ = 0.72;
+        v.hanche = 0.92; v.jambeX = 0.17; v.jambeAvant = 0.48; v.jambeArriere = -0.52; v.jambeR = 0.06; v.sabotR = 0.06; v.pas = 0.24; v.leve = 0.12;
+        v.cou = new double[] { 0, 1.08, 0.6 }; v.tete = new double[] { 0, 1.12, 1.02 }; v.broute = new double[] { 0, 0.24, 1.08 };
+        v.teteA = 0.12; v.teteB = 0.14; v.teteC = 0.24; v.bascule = 0.75; v.couR = 0.17;
+        v.longueur = 1.0; v.largeur = 0.34;
+        Gabarit c = new Gabarit();
+        c.corpsY = 1.22; c.corpsX = 0.25; c.corpsH = 0.33; c.corpsZ = 0.66;
+        c.hanche = 1.12; c.jambeX = 0.14; c.jambeAvant = 0.46; c.jambeArriere = -0.48; c.jambeR = 0.04; c.sabotR = 0.05; c.pas = 0.3; c.leve = 0.16;
+        c.cou = new double[] { 0, 1.34, 0.52 }; c.tete = new double[] { 0, 1.78, 0.98 }; c.broute = new double[] { 0, 0.32, 1.12 };
+        c.teteA = 0.1; c.teteB = 0.12; c.teteC = 0.26; c.bascule = 1.05; c.couR = 0.16;
+        c.longueur = 1.05; c.largeur = 0.3;
+        // L'âne : un petit cheval, la tête plus grosse, les oreilles longues.
+        Gabarit a = new Gabarit();
+        a.corpsY = 0.92; a.corpsX = 0.2; a.corpsH = 0.25; a.corpsZ = 0.5;
+        a.hanche = 0.82; a.jambeX = 0.11; a.jambeAvant = 0.34; a.jambeArriere = -0.36; a.jambeR = 0.032; a.sabotR = 0.04; a.pas = 0.22; a.leve = 0.12;
+        a.cou = new double[] { 0, 1.0, 0.38 }; a.tete = new double[] { 0, 1.28, 0.72 }; a.broute = new double[] { 0, 0.26, 0.84 };
+        a.teteA = 0.09; a.teteB = 0.11; a.teteC = 0.22; a.bascule = 0.95; a.couR = 0.12;
+        a.longueur = 0.8; a.largeur = 0.24;
+        return new Gabarit[] { m, v, c, a };
+    }
+
+    /** Les couleurs d'une bête : robe (ou laine), bas des jambes, sabots, museau, crins (crinière et queue), taches, cornes, yeux. */
+    private static final class Robe {
+        Matiere robe, jambes, sabot, museau, crins, tache, corne, oeil, visage;
+    }
+
+    private static Robe robe(int sorte, int pelage) {
+        Robe r = new Robe();
+        r.sabot = new Matiere(5, 0.8, 2.0, 0.6);
+        r.corne = new Matiere(23, 4.4, 2.2, 0.8);
+        r.oeil = new Matiere(5, 0.0, 0.6, 1.6);
+        if (sorte == MOUTON) {
+            r.robe = pelage == 0 ? new Matiere(23, 4.0, 2.6, 0.0) : pelage == 1 ? new Matiere(3, 4.0, 2.4, 0.0) : new Matiere(5, 0.6, 2.2, 0.0);
+            r.visage = pelage == 1 ? new Matiere(3, 3.0, 2.4, 0.2) : new Matiere(5, 0.6, 2.4, 0.3);
+            r.jambes = r.visage;
+            r.museau = r.visage;
+            r.crins = r.robe;
+        } else if (sorte == VACHE) {
+            r.robe = pelage == 0 ? new Matiere(2, 2.0, 3.0, 0.3) : pelage == 1 ? new Matiere(12, 2.8, 3.0, 0.3)
+                    : pelage == 2 ? new Matiere(5, 0.4, 2.4, 0.5) : pelage == 3 ? new Matiere(23, 4.2, 2.6, 0.2) : new Matiere(3, 3.0, 3.0, 0.3);
+            r.tache = pelage == 3 ? new Matiere(5, 0.4, 2.4, 0.4) : null;
+            r.museau = pelage == 2 ? new Matiere(5, 1.2, 2.0, 0.5) : new Matiere(12, 4.4, 2.0, 0.3);
+            r.jambes = r.robe;
+            r.crins = pelage == 3 ? r.tache : r.robe;
+            r.visage = r.robe;
+        } else if (sorte == ANE) {
+            r.robe = pelage == 0 ? new Matiere(14, 2.0, 2.6, 0.3) : new Matiere(2, 2.4, 3.0, 0.4);
+            r.crins = new Matiere(5, 0.8, 2.2, 0.2);
+            r.jambes = r.robe;
+            r.museau = new Matiere(23, 4.0, 2.2, 0.2);
+            r.visage = r.robe;
+        } else {
+            r.robe = pelage == 0 ? new Matiere(12, 1.8, 3.0, 0.6) : pelage == 1 ? new Matiere(12, 3.0, 3.0, 0.6)
+                    : pelage == 2 ? new Matiere(5, 0.5, 2.6, 0.9) : pelage == 3 ? new Matiere(14, 2.8, 2.8, 0.5) : new Matiere(3, 3.4, 2.6, 0.4);
+            r.crins = pelage == 0 ? new Matiere(5, 0.3, 2.0, 0.4) : pelage == 1 ? new Matiere(12, 2.0, 2.4, 0.3)
+                    : pelage == 2 ? new Matiere(5, 0.2, 2.0, 0.6) : pelage == 3 ? new Matiere(14, 1.4, 2.4, 0.3) : new Matiere(9, 0.8, 2.4, 0.3);
+            r.jambes = pelage == 0 || pelage == 4 ? r.crins : r.robe;
+            r.museau = new Matiere(r.robe.rangee, Math.max(0.0, r.robe.base - 1.0), r.robe.etendue, 0.4);
+            r.visage = r.robe;
+        }
+        return r;
+    }
+
+    /** Toute la planche d'une bête : IMAGES_BETE images × 8 directions. */
+    public int[] peindreBete(int sorte, int pelage) {
+        Gabarit g = GABARITS[sorte];
+        Robe robe = robe(sorte, pelage);
+        long graine = sorte * 7919L + pelage * 104729L + 17L;
+        int largeur = BL * IMAGES_BETE;
+        int[] sortie = new int[largeur * BH * DIRECTIONS];
+        modeBete = true;
+        ancre = ANCRE_BETE;
+        try {
+            for (int d = 0; d < DIRECTIONS; d++) {
+                double cap = Math.toRadians(CAP[d]);
+                // L'ombre au sol suit la longueur du corps vue sous cet angle.
+                double sc = Math.abs(Math.sin(cap)), cc = Math.abs(Math.cos(cap));
+                ombreL = 0.8 * (g.longueur * sc + g.largeur * cc) / METRES_PIXEL;
+                ombreH = Math.max(1.6, 0.8 * (g.longueur * cc + g.largeur * sc) * Math.sin(INCLINAISON) / METRES_PIXEL);
+                for (int f = 0; f < IMAGES_BETE; f++) {
+                    construireBete(sorte, g, robe, f, cap, new Random(graine));
+                    int[] image = rendre(graine, true, BL, BH);
+                    for (int y = 0; y < BH; y++) System.arraycopy(image, y * BL, sortie, (d * BH + y) * largeur + f * BL, BL);
+                }
+            }
+        } finally {
+            modeBete = false;
+            ancre = ANCRE;
+            ombreL = 9.0;
+            ombreH = 1.6;
+        }
+        return sortie;
+    }
+
+    /**
+     * Une image de bête : le corps (tronc, épaules, croupe), quatre pattes, le cou et la tête, la queue, et ce qui est propre à
+     * la sorte (laine du mouton, cornes et pis de la vache, crinière du cheval). Marche : les pattes vont par paires croisées
+     * (arrière gauche, avant gauche, arrière droite, avant droite, à un quart de pas d'écart) ; brouter : la tête au sol.
+     */
+    private void construireBete(int sorte, Gabarit g, Robe r, int f, double cap, Random hasard) {
+        nombre = 0;
+        ombreVisage = false;
+        for (int k = 0; k < 5; k++) {
+            java.util.Arrays.fill(rot[k], 0.0);
+            rot[k][0] = rot[k][4] = rot[k][8] = 1.0;
+            java.util.Arrays.fill(pivot[k], 0.0);
+        }
+        translation[0] = translation[1] = translation[2] = 0.0;
+        niveau = RACINE;
+        double sn = Math.sin(cap), cs = Math.cos(cap);
+        avant[0] = sn;
+        avant[1] = 0;
+        avant[2] = cs;
+        droite[0] = -cs;
+        droite[1] = 0;
+        droite[2] = sn;
+        boolean marche = f >= IMAGE_MARCHE && f < IMAGE_MARCHE + PAS_BETE;
+        boolean broute = f == IMAGE_BROUTE || f == IMAGE_BROUTE + 1;
+        boolean couchee = f == IMAGE_COUCHEE;
+        boolean equide = sorte == CHEVAL || sorte == ANE;
+        double t = marche ? (f - IMAGE_MARCHE) / (double) PAS_BETE : 0.0;
+        double bond = marche ? 0.04 * g.corpsH * Math.cos(4.0 * Math.PI * t) : 0.0;
+        double baisse = couchee ? g.corpsY - g.corpsH * 0.95 : 0.0;
+        double cy = g.corpsY + bond - baisse;
+
+        // Le corps : le tronc, les épaules devant, la croupe derrière.
+        ellipsoide(0, cy, 0, g.corpsX, g.corpsH, g.corpsZ, 0.0, r.robe, LIBRE);
+        ellipsoide(0, cy + g.corpsH * 0.06, g.corpsZ * 0.55, g.corpsX * 0.96, g.corpsH * 1.02, g.corpsZ * 0.45, 0.0, r.robe, LIBRE);
+        ellipsoide(0, cy + g.corpsH * 0.08, -g.corpsZ * 0.6, g.corpsX * 1.02, g.corpsH * 1.0, g.corpsZ * 0.42, 0.0, r.robe, LIBRE);
+
+        // Les pattes.
+        double[] phases = { 0.25, 0.75, 0.0, 0.5 };
+        for (int k = 0; k < 4; k++) {
+            boolean devant = k < 2;
+            double cote = k % 2 == 0 ? -1.0 : 1.0;
+            double z0 = devant ? g.jambeAvant : g.jambeArriere;
+            if (couchee) {
+                // Couchée : les pattes de devant repliées sous le poitrail, celles de derrière sur le côté.
+                double y = g.jambeR * 1.2;
+                double[] a = devant ? new double[] { cote * g.jambeX, y, z0 } : new double[] { cote * g.corpsX * 0.85, y, z0 + g.corpsZ * 0.1 };
+                double[] b = devant ? new double[] { cote * g.jambeX * 0.6, y, z0 + g.hanche * 0.3 } : new double[] { cote * g.corpsX * 1.05, y, z0 + g.hanche * 0.4 };
+                capsule(a, b, g.jambeR * 1.2, r.jambes, LIBRE);
+                ellipsoide(b[0], b[1], b[2] + g.sabotR * 0.4, g.sabotR, g.sabotR * 0.8, g.sabotR * 1.1, 0.0, r.sabot, LIBRE);
+                continue;
+            }
+            double s = 0.0, leve = 0.0;
+            if (marche) {
+                double a = 2.0 * Math.PI * (t + phases[k]);
+                s = Math.sin(a);
+                leve = Math.max(0.0, Math.cos(a));
+            } else if (broute) s = devant ? 0.4 : -0.2;
+            double[] hanche = { cote * g.jambeX, g.hanche + bond, z0 };
+            double[] pied = { cote * g.jambeX, g.sabotR + leve * g.leve, z0 + s * g.pas };
+            double[] genou = milieu(hanche, pied, 0.5);
+            genou[2] += (devant ? -1.0 : 1.0) * leve * g.pas * 0.5;
+            capsule(hanche, genou, g.jambeR * 1.5, r.robe, LIBRE);
+            capsule(genou, pied, g.jambeR, r.jambes, LIBRE);
+            ellipsoide(pied[0], pied[1] - g.sabotR * 0.3, pied[2] + g.sabotR * 0.2, g.sabotR * 1.05, g.sabotR * 0.8, g.sabotR * 1.2, 0.0, r.sabot, LIBRE);
+        }
+
+        // Le cou et la tête.
+        double[] t0 = broute ? g.broute.clone() : g.tete.clone();
+        double bascule = broute ? 1.35 : g.bascule;
+        if (f == IMAGE_BROUTE + 1) t0[0] += g.teteA * 0.35;
+        if (couchee) t0[1] -= baisse * 0.75;
+        if (marche) t0[1] += bond * 1.5 + (equide ? 0.03 * Math.sin(4.0 * Math.PI * t) : 0.0);
+        double[] axe = { 0.0, -Math.sin(bascule), Math.cos(bascule) };
+        double[] nuque = le(t0, axe, -g.teteC * 0.55);
+        double[] base = { g.cou[0], g.cou[1] + bond - baisse, g.cou[2] };
+        capsule(base, nuque, g.couR, r.robe, LIBRE);
+        if (sorte != MOUTON) ellipsoide(0, (base[1] + nuque[1]) * 0.5, (base[2] + nuque[2]) * 0.5, g.couR * 1.05, g.couR * 1.25, g.couR * 1.2, 0.0, r.robe, LIBRE);
+        ellipsoide(t0[0], t0[1], t0[2], g.teteA, g.teteB, g.teteC, bascule, r.visage, LIBRE);
+        double[] museau = le(t0, axe, g.teteC * 0.72);
+        ellipsoide(museau[0], museau[1], museau[2], g.teteA * 0.9, g.teteB * 0.75, g.teteC * 0.42, bascule, r.museau, LIBRE);
+        double[] hautTete = { 0.0, Math.cos(bascule), Math.sin(bascule) };
+        for (int k = -1; k <= 1; k += 2) {
+            double[] oeil = plus(le(le(t0, hautTete, g.teteB * 0.3), axe, g.teteC * 0.05), k * g.teteA * 0.88, 0, 0);
+            ellipsoide(oeil[0], oeil[1], oeil[2], 0.016, 0.016, 0.016, 0.0, r.oeil, LIBRE);
+            double[] oreille = plus(le(le(t0, hautTete, g.teteB * 0.75), axe, -g.teteC * 0.45), k * g.teteA * (sorte == MOUTON ? 1.25 : 0.8), 0, 0);
+            double haute = sorte == ANE ? g.teteB * 2.0 : g.teteB * 0.9;
+            double[] bout = plus(oreille, k * g.teteA * (equide ? 0.2 : 0.7), equide ? haute : g.teteB * 0.1, equide ? 0.02 : -0.03);
+            capsule(oreille, bout, equide ? (sorte == ANE ? 0.035 : 0.03) : g.teteA * 0.32, r.visage, LIBRE);
+            if (sorte == VACHE) {
+                double[] corne = plus(le(le(t0, hautTete, g.teteB * 0.85), axe, -g.teteC * 0.5), k * g.teteA * 0.55, 0, 0);
+                capsule(corne, plus(corne, k * 0.14, 0.09, 0.03), 0.022, r.corne, LIBRE);
+            }
+        }
+
+        // La queue : elle bat un peu quand la bête broute.
+        double balance = f == IMAGE_BROUTE + 1 ? 0.09 : marche ? 0.04 * Math.sin(2.0 * Math.PI * t) : 0.0;
+        double[] attache = { 0.0, cy + g.corpsH * 0.55, -g.corpsZ * 0.98 };
+        if (sorte == MOUTON) {
+            ellipsoide(attache[0] + balance, attache[1] - 0.06, attache[2] - 0.04, 0.05, 0.09, 0.05, 0.0, r.robe, LIBRE);
+        } else {
+            double longueur = sorte == CHEVAL ? 0.75 : sorte == ANE ? 0.55 : 0.7;
+            double[] bas = { balance * 2.0, Math.max(0.12, attache[1] - longueur), attache[2] - (couchee ? 0.35 : 0.1) };
+            double[] mi = milieu(attache, bas, 0.4);
+            mi[2] -= 0.06;
+            // L'âne a une queue de vache (une touffe au bout), le cheval une queue de crins.
+            capsule(attache, mi, sorte == CHEVAL ? 0.06 : 0.025, sorte == CHEVAL ? r.crins : r.robe, LIBRE);
+            capsule(mi, bas, sorte == CHEVAL ? 0.07 : 0.02, sorte == CHEVAL ? r.crins : r.robe, LIBRE);
+            if (sorte != CHEVAL) ellipsoide(bas[0], bas[1], bas[2], 0.04, 0.07, 0.04, 0.0, r.crins, LIBRE);
+        }
+
+        if (sorte == MOUTON) {
+            // La toison : des flocons de laine sur le dos et les flancs.
+            for (int k = 0; k < 12; k++) {
+                double a = hasard.nextDouble() * Math.PI - Math.PI * 0.5, zz = (hasard.nextDouble() * 2.0 - 1.0) * 0.85;
+                double rr = 0.085 + hasard.nextDouble() * 0.04;
+                double e = Math.sqrt(1.0 - zz * zz), ex = Math.sin(a) * g.corpsX * 0.9 * e, ey = Math.cos(a) * g.corpsH * 0.9 * e;
+                ellipsoide(ex, cy + ey, zz * g.corpsZ, rr, rr * 0.9, rr * 1.1, 0.0, r.robe, LIBRE);
+            }
+            ellipsoide(0, cy + g.corpsH * 0.2, g.corpsZ * 0.82, 0.11, 0.1, 0.1, 0.0, r.robe, LIBRE);
+        } else if (sorte == VACHE) {
+            if (!couchee) ellipsoide(0, cy - g.corpsH * 0.85, -g.corpsZ * 0.35, 0.1, 0.08, 0.13, 0.0, r.museau, LIBRE);
+            if (r.tache != null) {
+                // Pie : de grandes taches noires, posées à fleur de la robe.
+                // Des disques plats tangents : sur les flancs, minces en x ; sur le dos, minces en y. Seul le milieu dépasse un peu.
+                for (int k = 0; k < 8; k++) {
+                    double a = (hasard.nextDouble() * 2.0 - 1.0) * Math.PI * 0.75, zz = (hasard.nextDouble() * 2.0 - 1.0) * 0.7;
+                    double rr = 0.12 + hasard.nextDouble() * 0.1, e = Math.sqrt(1.0 - zz * zz);
+                    double px = Math.sin(a) * g.corpsX * e, py = Math.cos(a) * g.corpsH * e;
+                    boolean flanc = Math.abs(Math.sin(a)) > 0.6;
+                    double ox = flanc ? Math.signum(px) * 0.012 : 0.0, oy = flanc ? 0.0 : 0.012;
+                    ellipsoide(px + ox, cy + py + oy, zz * g.corpsZ, flanc ? 0.03 : rr, flanc ? rr : 0.03, rr * 1.3, 0.0, r.tache, LIBRE);
+                }
+            }
+        } else {
+            // La crinière, le long du dessus du cou, et le toupet entre les oreilles.
+            double[] c0 = plus(base, 0, g.couR * 0.85, -0.05), c1 = plus(le(nuque, hautTete, g.teteB * 0.5), 0, 0.02, -0.02);
+            capsule(c0, c1, 0.05, r.crins, LIBRE);
+            capsule(milieu(c0, c1, 0.3), plus(milieu(c0, c1, 0.3), 0.04, -0.06, 0), 0.035, r.crins, LIBRE);
+            double[] toupet = le(le(t0, hautTete, g.teteB * 0.8), axe, -g.teteC * 0.2);
+            ellipsoide(toupet[0], toupet[1], toupet[2], 0.04, 0.03, 0.06, bascule, r.crins, LIBRE);
+        }
     }
 }

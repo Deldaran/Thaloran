@@ -1,6 +1,5 @@
 package com.deldaran.politics.histoire;
 
-import com.deldaran.politics.Metiers;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;

@@ -94,19 +94,87 @@ public final class Sons {
     }
 
     public static void effet(String nom, float volume, float hauteur) {
-        if (muet || Parametres.sons <= 0f) return;
-        Sound s = effets.get(nom);
-        if (s == null && !effets.containsKey(nom)) {
-            FileHandle f = Gdx.files.internal("sons/" + nom + ".wav");
-            if (!f.exists()) f = Gdx.files.internal("sons/" + nom + ".ogg");
-            try {
-                s = f.exists() ? Gdx.audio.newSound(f) : null;
-            } catch (Exception e) {
-                s = null;
-            }
-            effets.put(nom, s);
+        effet(nom, volume, hauteur, 0f);
+    }
+
+    /**
+     * Lot K5 : un bruitage, placé à gauche ou à droite (pan de -1 à 1). S'il existe des variantes (nom_1.wav, nom_2.wav…),
+     * on en tire une au hasard à chaque fois : deux pas de suite ne sonnent pas pareil.
+     */
+    public static void effet(String nom, float volume, float hauteur, float pan) {
+        if (muet || Parametres.sons <= 0f || volume <= 0.001f) return;
+        Sound[] v = variantes(nom);
+        if (v.length == 0) return;
+        Sound s = v[v.length == 1 ? 0 : HASARD.nextInt(v.length)];
+        if (TRACE) System.out.printf(java.util.Locale.ROOT, "EFFET %s vol=%.2f pan=%.2f%n", nom, volume, pan);
+        s.play(Math.min(1f, volume * Parametres.sons), hauteur, Math.max(-1f, Math.min(1f, pan)));
+    }
+
+    private static final java.util.Random HASARD = new java.util.Random();
+    /** Pour les essais (SON=1) : chaque bruitage joué est écrit dans la sortie. */
+    private static final boolean TRACE = System.getenv("SON") != null;
+    private static final Map<String, Sound[]> parNom = new HashMap<>();
+
+    private static Sound[] variantes(String nom) {
+        Sound[] v = parNom.get(nom);
+        if (v != null) return v;
+        List<Sound> l = new ArrayList<>();
+        Sound seul = charger(nom);
+        if (seul != null) l.add(seul);
+        for (int k = 1; seul == null && k <= 9; k++) {
+            Sound s = charger(nom + "_" + k);
+            if (s == null) break;
+            l.add(s);
         }
-        if (s != null) s.play(volume * Parametres.sons, hauteur, 0f);
+        v = l.toArray(new Sound[0]);
+        parNom.put(nom, v);
+        return v;
+    }
+
+    private static Sound charger(String nom) {
+        Sound s = effets.get(nom);
+        if (s != null || effets.containsKey(nom)) return s;
+        FileHandle f = Gdx.files.internal("sons/" + nom + ".wav");
+        if (!f.exists()) f = Gdx.files.internal("sons/" + nom + ".ogg");
+        try {
+            s = f.exists() ? Gdx.audio.newSound(f) : null;
+        } catch (Exception e) {
+            s = null;
+        }
+        effets.put(nom, s);
+        return s;
+    }
+
+    /** Lot K5 : les boucles d'ambiance (vent, pluie, oiseaux…) et leur identifiant de lecture. */
+    private static final Map<String, Long> boucles = new HashMap<>();
+
+    /**
+     * Règle le volume d'une boucle d'ambiance ; elle démarre au premier volume audible et s'arrête quand il retombe à 0.
+     * À appeler à chaque image pour chaque ambiance (le volume se lisse ailleurs).
+     */
+    public static void boucle(String nom, float volume) {
+        Long id = boucles.get(nom);
+        float v = muet ? 0f : Math.min(1f, volume * Parametres.sons);
+        if (v <= 0.002f) {
+            if (id != null) {
+                Sound[] s = variantes(nom);
+                if (s.length > 0) s[0].stop(id);
+                boucles.remove(nom);
+            }
+            return;
+        }
+        Sound[] s = variantes(nom);
+        if (s.length == 0) return;
+        if (id == null) {
+            id = s[0].loop(v);
+            if (TRACE) System.out.println("BOUCLE " + nom + " commence");
+            boucles.put(nom, id);
+        } else s[0].setVolume(id, v);
+    }
+
+    /** Coupe toutes les ambiances (en quittant le monde). */
+    public static void silenceAmbiances() {
+        for (String nom : new ArrayList<>(boucles.keySet())) boucle(nom, 0f);
     }
 
     /** Les fichiers audio d'un dossier des assets (par le disque, sinon par assets.txt quand le jeu est empaqueté). */
@@ -139,6 +207,8 @@ public final class Sons {
         courante = sortante = null;
         for (Sound s : effets.values()) if (s != null) s.dispose();
         effets.clear();
+        parNom.clear();
+        boucles.clear();
         dossier = null;
     }
 }

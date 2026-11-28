@@ -55,7 +55,29 @@ public final class Terre {
         public boolean loue, journalier;
         public int etat, culture = -1, seme, soinJour = -1;
         public float soin;
+        /** Lot J4 : le centre de sa lanière (mètres locaux du village) ; NaN tant que l'écran ne lui en a pas donné une. */
+        public double a = Double.NaN, b = Double.NaN;
+        /** Lot J4 : le jour et la culture de la dernière récolte (le chaume reste une saison). */
+        public int recolte = -1, derniere = -1;
     }
+
+    /**
+     * Lot J4 : ce que l'écran sait d'un lopin (lu hors du fil de l'histoire) : sa ville, son rang dans la ferme, sa lanière, son
+     * allure au sol (sorte de Villages et moment du calendrier de tuile.frag), s'il a un journalier, son état et le travail à faire.
+     */
+    public static final class Vue {
+        public int ville, lopin;
+        public double a, b;
+        public int sorte;
+        public float an;
+        public boolean journalier;
+        public String etat, action;
+    }
+
+    /** Lot J4 : les lopins vus par l'écran (refaits quand ils changent). */
+    public volatile List<Vue> vues = new ArrayList<>();
+    /** Lot J4 : les sortes de Villages (sans dépendre de l'écran). */
+    private static final int SORTE_BLE = 0, SORTE_LEGUMES = 1, SORTE_FRICHE = 4;
 
     public static final class Ferme {
         public int ville;
@@ -168,7 +190,10 @@ public final class Terre {
         if (dernierJour < 0) dernierJour = jour;
         int debut = Math.max(dernierJour, jour - 60);
         for (int d = debut + 1; d <= jour; d++) journee(d);
-        if (jour != dernierJour) j.enregistrer();
+        if (jour != dernierJour) {
+            j.enregistrer();
+            publier();
+        }
         dernierJour = Math.max(dernierJour, jour);
     }
 
@@ -241,6 +266,8 @@ public final class Terre {
             recoltes++;
             j.annoncer(q - perdu <= 0 ? "Ton journalier " + Creation.de(ville(fe.ville)) + " n'a rien pu rentrer : la réserve est pleine, la récolte pourrit."
                     : "Ton journalier " + Creation.de(ville(fe.ville)) + " a rentré " + c.recolte.quantite(q - perdu) + (perdu > 0 ? " (" + perdu + " perdus : la réserve est pleine)" : "") + ".");
+            l.recolte = d;
+            l.derniere = l.culture;
             l.etat = FRICHE;
             l.culture = -1;
         }
@@ -315,11 +342,11 @@ public final class Terre {
     }
 
     Joueur.Scene ferme(String message) {
+        publier();
         Fiche f = j.fiche();
         int v = j.villeIci();
         if (v < 0) return accueil();
         Ferme fe = ferme(v);
-        int s = saison(j.jourMaintenant());
         StringBuilder t = new StringBuilder(date(p, j.jourMaintenant())).append(".");
         if (fe == null || fe.lopins.isEmpty()) t.append("\nLes fermiers " + Creation.de(ville(v)) + " ont de la terre à vendre ou à louer.");
         else {
@@ -354,6 +381,11 @@ public final class Terre {
     }
 
     private Joueur.Scene prendre(int v, boolean loue) {
+        return prendre(v, loue, Double.NaN, Double.NaN);
+    }
+
+    /** a, b : la lanière choisie sur place (Lot J4) ; NaN : le fermier en montre une (l'écran la choisit). */
+    private Joueur.Scene prendre(int v, boolean loue, double a, double b) {
         Fiche f = j.fiche();
         int prix = loue ? LOYER_LOPIN : PRIX_LOPIN;
         if (f.argent < prix) return ferme("Tu n'as pas assez d'argent.");
@@ -367,12 +399,16 @@ public final class Terre {
         }
         Lopin l = new Lopin();
         l.loue = loue;
+        l.a = a;
+        l.b = b;
         fe.lopins.add(l);
         if (!loue && !f.objets.contains("un lopin de terre")) f.objets.add("un lopin de terre");
         j.noter("En l'an " + annee(p, j.jourMaintenant()) + ", tu " + (loue ? "loues" : "achètes") + " un lopin de terre " + Creation.de(ville(v)) + ".");
         j.destin().verifierEtapes();
         j.enregistrer();
-        return ferme(loue ? "Le fermier te montre ton lopin. Le loyer se paie à chaque saison." : "Le lopin est à toi : une bande de terre grasse, derrière les dernières maisons.");
+        if (!Double.isNaN(a)) return lopin(fe, fe.lopins.size() - 1, loue ? "Le champ est à toi pour la saison : le loyer se paie à chaque saison. Approche-toi et appuie sur L pour y travailler."
+                : "Le champ est à toi. Approche-toi et appuie sur L pour y travailler.");
+        return ferme(loue ? "Le fermier te montre ton lopin, au bord du village. Le loyer se paie à chaque saison." : "Le lopin est à toi : une bande de terre grasse, au bord du village.");
     }
 
     private Joueur.Scene grange(Ferme fe) {
@@ -436,6 +472,7 @@ public final class Terre {
     }
 
     private Joueur.Scene lopin(Ferme fe, int k, String message) {
+        publier();
         if (k >= fe.lopins.size()) return ferme(null);
         Fiche f = j.fiche();
         Lopin l = fe.lopins.get(k);
@@ -478,6 +515,8 @@ public final class Terre {
                 int q = rendement(l);
                 travailler(h, "moissonner");
                 int perdu = ranger(fe, c.recolte.id, q);
+                l.recolte = j.jourMaintenant();
+                l.derniere = l.culture;
                 l.etat = FRICHE;
                 l.culture = -1;
                 recoltes++;
@@ -514,6 +553,234 @@ public final class Terre {
         j.gesteJoueur = geste;
         j.passer(heures);
         j.enregistrer();
+    }
+
+    // ================================================================ Lot J4 : le champ sur le terrain
+
+    /** Le lopin dont la lanière a ce centre (à un mètre près), ou null. */
+    public Lopin lopinEn(int ville, double a, double b) {
+        Ferme fe = ferme(ville);
+        if (fe == null) return null;
+        for (Lopin l : fe.lopins) if (!Double.isNaN(l.a) && Math.hypot(l.a - a, l.b - b) < 1.0) return l;
+        return null;
+    }
+
+    /** L'écran donne une lanière au lopin k de la ferme de cette ville (un lopin sans place, ou dont le village a changé). */
+    public void placer(int ville, int k, double a, double b) {
+        Ferme fe = ferme(ville);
+        if (fe == null || k < 0 || k >= fe.lopins.size()) return;
+        Lopin l = fe.lopins.get(k);
+        l.a = a;
+        l.b = b;
+        publier();
+        j.enregistrer();
+    }
+
+    /** L'allure du lopin au sol : sorte (dans sortie[0]) et moment du calendrier des champs (tuile.frag, Habitants.tacheChamp). */
+    static float allure(Lopin l, int jour, int[] sortie) {
+        switch (l.etat) {
+            case LABOURE:
+                sortie[0] = SORTE_BLE;
+                return 0.03f;
+            case SEME: {
+                float t = Math.min(0.99f, Math.max(0f, (jour - l.seme) / (float) CULTURES[l.culture].jours));
+                boolean legumes = CULTURES[l.culture].recolte == Biens.LEGUMES;
+                sortie[0] = legumes ? SORTE_LEGUMES : SORTE_BLE;
+                return legumes ? 0.08f + 0.30f * t : 0.10f + 0.36f * t;
+            }
+            case MUR: {
+                boolean legumes = CULTURES[l.culture].recolte == Biens.LEGUMES;
+                sortie[0] = legumes ? SORTE_LEGUMES : SORTE_BLE;
+                return legumes ? 0.40f : 0.465f;
+            }
+            default:
+                // Juste récolté : le chaume (blé) ou la terre nue (potager) ; sinon la friche.
+                if (l.recolte >= 0 && jour - l.recolte < JOURS_PAR_SAISON && l.derniere >= 0) {
+                    boolean legumes = CULTURES[l.derniere].recolte == Biens.LEGUMES;
+                    sortie[0] = legumes ? SORTE_LEGUMES : SORTE_BLE;
+                    return legumes ? 0.76f : 0.62f;
+                }
+                sortie[0] = SORTE_FRICHE;
+                return 0.5f;
+        }
+    }
+
+    /** Le travail que L ferait aujourd'hui sur ce lopin (pour le bandeau), ou null. */
+    private String action(Lopin l, int jour) {
+        int s = saison(jour);
+        if (l.etat == FRICHE) return s == HIVER ? null : "labourer";
+        if (l.etat == LABOURE) return semis(s) ? "semer" : null;
+        if (l.etat == SEME) return l.soinJour == jour ? null : "désherber";
+        return "récolter";
+    }
+
+    /** Refait ce que voit l'écran (après chaque changement). */
+    void publier() {
+        int jour = j.jourMaintenant();
+        int[] sorte = new int[1];
+        List<Vue> liste = new ArrayList<>();
+        for (Ferme fe : fermes) {
+            for (int k = 0; k < fe.lopins.size(); k++) {
+                Lopin l = fe.lopins.get(k);
+                Vue v = new Vue();
+                v.ville = fe.ville;
+                v.lopin = k;
+                v.a = l.a;
+                v.b = l.b;
+                v.an = allure(l, jour, sorte);
+                v.sorte = sorte[0];
+                v.journalier = l.journalier;
+                v.etat = etat(l);
+                v.action = action(l, jour);
+                liste.add(v);
+            }
+        }
+        vues = liste;
+    }
+
+    private static String nomChamp(int sorte) {
+        return sorte == SORTE_LEGUMES ? "un potager" : sorte == SORTE_FRICHE ? "un champ en friche" : "un champ de blé";
+    }
+
+    /**
+     * Touche M sur une lanière : la tienne (ton lopin), ou l'acheter, ou la louer. vu : ville, centre (a, b), sorte, rang,
+     * demi-longueur, demi-largeur (FirstScreen).
+     */
+    public Joueur.Scene champ(double[] vu) {
+        int v = (int) vu[0];
+        Lopin l = lopinEn(v, vu[1], vu[2]);
+        if (l != null) {
+            Ferme fe = ferme(v);
+            return lopin(fe, fe.lopins.indexOf(l), null);
+        }
+        Fiche f = j.fiche();
+        Ferme fe = ferme(v);
+        int nb = fe == null ? 0 : fe.lopins.size();
+        long surface = Math.round(4.0 * vu[5] * vu[6]);
+        StringBuilder t = new StringBuilder(date(p, j.jourMaintenant())).append(".\n");
+        t.append("Devant toi, ").append(nomChamp((int) vu[3])).append(" : une lanière de ").append(Math.round(2.0 * vu[6])).append(" m sur ").append(Math.round(2.0 * vu[5]))
+                .append(" m (").append(surface).append(" m²). Le fermier ").append(Creation.de(ville(v))).append(" la vend ").append(Fiche.argentTexte(PRIX_LOPIN))
+                .append(", ou la loue ").append(Fiche.argentTexte(LOYER_LOPIN)).append(" par saison.");
+        if (nb >= LOPINS_MAX) t.append("\nTu as déjà ").append(LOPINS_MAX).append(" lopins ici : tu n'en tiendrais pas plus.");
+        Joueur.Scene sc = new Joueur.Scene("Un champ", t.toString());
+        if (nb < LOPINS_MAX) {
+            if (f.argent >= PRIX_LOPIN) sc.ajouter("L'acheter (" + Fiche.argentTexte(PRIX_LOPIN) + ")", () -> prendre(v, false, vu[1], vu[2]));
+            if (f.argent >= LOYER_LOPIN) sc.ajouter("Le louer (" + Fiche.argentTexte(LOYER_LOPIN) + " par saison)", () -> prendre(v, true, vu[1], vu[2]));
+            if (f.argent < LOYER_LOPIN) sc.ajouter("(Tu n'as pas de quoi le louer.)", () -> champ(vu));
+        }
+        sc.ajouter("« Laisser", () -> {
+            Joueur.Scene fin = new Joueur.Scene("", "");
+            fin.fermer = true;
+            return fin;
+        });
+        return sc;
+    }
+
+    /**
+     * Touche L dans son champ : le travail du jour, à la main, avec le geste (labourer, semer, désherber, récolter). Le temps passe
+     * (comme dans la scène du lopin) ; ce qui s'est fait va dans le bandeau. null si ce n'est pas ton champ.
+     */
+    public Joueur.Scene aLaMain(double[] vu) {
+        int v = (int) vu[0];
+        Lopin l = lopinEn(v, vu[1], vu[2]);
+        if (l == null) return null;
+        Ferme fe = ferme(v);
+        Fiche f = j.fiche();
+        int jour = j.jourMaintenant();
+        int s = saison(jour);
+        String m;
+        if (l.etat == FRICHE) {
+            if (s == HIVER) m = "La terre est gelée : on laboure au printemps.";
+            else {
+                travailler(H_LABOUR, "labourer");
+                l.etat = LABOURE;
+                m = "Tu retournes la terre, sillon après sillon (" + Math.round(H_LABOUR) + " h). Il reste à semer.";
+            }
+        } else if (l.etat == LABOURE) {
+            if (!semis(s)) m = "On sème au printemps et en été.";
+            else {
+                // La semence : celle qui va à la lanière d'abord (un potager, des légumes), sinon l'autre.
+                int voulue = (int) vu[3] == SORTE_LEGUMES ? 1 : 0, c = -1;
+                for (int q = 0; q < CULTURES.length && c < 0; q++) {
+                    int cc = (voulue + q) % CULTURES.length;
+                    Biens.Bien b = CULTURES[cc].semence;
+                    if (f.sac.nombre(b.id) > 0 || fe.reserve[b.id] > 0) c = cc;
+                }
+                if (c < 0) m = "Il te faut de quoi semer : un sac de grain ou des légumes, dans ton sac ou dans la réserve de la ferme.";
+                else {
+                    Culture cu = CULTURES[c];
+                    if (f.sac.nombre(cu.semence.id) > 0) f.sac.retirer(cu.semence.id, 1);
+                    else fe.reserve[cu.semence.id]--;
+                    travailler(H_SEMIS, "semer");
+                    l.etat = SEME;
+                    l.culture = c;
+                    l.seme = j.jourMaintenant();
+                    l.soin = 0.5f;
+                    j.rafraichirSac();
+                    m = "Tu sèmes " + (c == 0 ? "le blé" : "les légumes") + " à la volée. Il faudra " + cu.jours + " jours, et un peu d'entretien.";
+                }
+            }
+        } else if (l.etat == SEME) {
+            if (l.soinJour == jour) m = "Ton champ est propre pour aujourd'hui. " + CULTURES[l.culture].nom.substring(0, 1).toUpperCase() + CULTURES[l.culture].nom.substring(1) + " mûr dans "
+                    + Math.max(0, CULTURES[l.culture].jours - (jour - l.seme)) + " jours.";
+            else {
+                travailler(H_SOIN, "desherber");
+                l.soin = Math.min(1f, l.soin + 0.4f);
+                l.soinJour = j.jourMaintenant();
+                m = "Tu arraches les mauvaises herbes et tu arroses (" + Math.round(H_SOIN) + " h).";
+            }
+        } else {
+            boolean faucille = f.sac.nombre(Biens.FAUCILLE.id) > 0;
+            float h = faucille ? H_RECOLTE / 2f : H_RECOLTE;
+            Culture c = CULTURES[l.culture];
+            int q = rendement(l);
+            travailler(h, "moissonner");
+            int perdu = ranger(fe, c.recolte.id, q);
+            l.recolte = j.jourMaintenant();
+            l.derniere = l.culture;
+            l.etat = FRICHE;
+            l.culture = -1;
+            recoltes++;
+            if (recoltes == 1) j.noter("En l'an " + annee(p, j.jourMaintenant()) + ", tu rentres ta première récolte " + Creation.de(ville(fe.ville)) + ".");
+            j.destin().verifierEtapes();
+            m = "Tu rentres " + c.recolte.quantite(q - perdu) + " dans la réserve" + (perdu > 0 ? " ; " + perdu + " restent à pourrir, faute de place" : "") + (faucille ? " (ta faucille va deux fois plus vite)" : "") + ".";
+        }
+        publier();
+        j.enregistrer();
+        j.annoncer(m);
+        Joueur.Scene fin = new Joueur.Scene("", "");
+        fin.fermer = true;
+        return fin;
+    }
+
+    /** Lot J4 : la place des lopins, après tout le reste de la sauvegarde (format 27). */
+    void ecrireChamps(DataOutputStream s) throws IOException {
+        for (Ferme fe : fermes) {
+            s.writeInt(fe.lopins.size());
+            for (Lopin l : fe.lopins) {
+                s.writeDouble(l.a);
+                s.writeDouble(l.b);
+                s.writeInt(l.recolte);
+                s.writeInt(l.derniere);
+            }
+        }
+    }
+
+    void lireChamps(DataInputStream s) throws IOException {
+        for (Ferme fe : fermes) {
+            int n = s.readInt();
+            for (int k = 0; k < n; k++) {
+                double a = s.readDouble(), b = s.readDouble();
+                int r = s.readInt(), d = s.readInt();
+                if (k >= fe.lopins.size()) continue;
+                Lopin l = fe.lopins.get(k);
+                l.a = a;
+                l.b = b;
+                l.recolte = r;
+                l.derniere = d;
+            }
+        }
+        publier();
     }
 
     // ================================================================ Essais

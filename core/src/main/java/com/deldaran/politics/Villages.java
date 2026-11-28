@@ -24,17 +24,10 @@ public class Villages {
     private static final int HABITANTS_PAR_MAISON = 6;
     private static final int MAISONS_MAX = 400;
     private static final float ALTITUDE_MIN = 0.006f;
-    private static final double PAS_RUE = 4.0;
-    private static final double PENTE_MAX_RUE = 0.28;
-    private static final double JONCTION = 5.0;
     private static final double LARGEUR_GRANDE_RUE = 3.6, LARGEUR_RUELLE = 2.4;
-    private static final double PAS_LOTS = 2.0;
     private static final double DENIVELE_MAX = 3.5;
     private static final double MARGE_GRILLE = 25.0;
     private static final double PENTE_TALUS = 0.45, TALUS_MIN = 1.5, TALUS_MAX = 7.0;
-    private static final double MAISONS_PAR_METRE = 0.17;
-    private static final double PONT_MAX = 60.0, PONT_RUELLE = 25.0;
-    private static final double ECART_RUES = 14.0;
     private static final double RAYON_SITE = 400.0, PAS_SITE = 40.0, PLAT_SITE = 15.0;
     private static final int VIVANT = 0, BRULE = 1, DELAISSE = 2;
     private static final int OUBLI_BRULE = 150, OUBLI_DELAISSE = 250, REOCCUPATION = 40;
@@ -78,6 +71,20 @@ public class Villages {
         public float[] champs = new float[0];
         /** Lot J1 : la portée des champs depuis le centre (en radians, comme rayon). */
         public double rayonChamps;
+        /**
+         * Lot J4 : les lanières du joueur, 3 nombres par champ (dans l'ordre de champs) : sorte et moment du calendrier qu'il montre,
+         * 1 s'il a un journalier. NaN (sorte) : ce n'est pas un champ du joueur. null : le joueur n'a pas de champ ici.
+         */
+        public float[] joueurChamps;
+        /** Lot J4 : CHAMPS_JOUEUR nombres par champ dans joueurChamps. */
+        public static final int CHAMPS_JOUEUR = 3;
+
+        /** Lot J4 : le champ k (indice dans champs) est-il au joueur ? */
+        public boolean auJoueur(int k) {
+            float[] j = joueurChamps;
+            int i = k / CHAMP * CHAMPS_JOUEUR;
+            return j != null && i < j.length && !Float.isNaN(j[i]);
+        }
 
         public void local(double px, double py, double pz, double[] sortie) {
             double dx = px - x, dy = py - y, dz = pz - z;
@@ -101,7 +108,7 @@ public class Villages {
         double[] niveaux = new double[16];
         double[] rive;
         int nombre;
-        double largeur, longueur;
+        double largeur;
         int type;
 
         Rue(double largeur, int type) {
@@ -121,7 +128,6 @@ public class Villages {
             }
             ponts[nombre] = pont;
             niveaux[nombre] = Double.NaN;
-            if (nombre > 0) longueur += Math.hypot(a - points[nombre * 2 - 2], b - points[nombre * 2 - 1]);
             points[nombre * 2] = a;
             points[nombre * 2 + 1] = b;
             nombre++;
@@ -176,11 +182,10 @@ public class Villages {
 
     private static class Lot {
         double priorite, a, b, eau = Double.NaN, sol = Double.NaN, talus = TALUS_MIN;
-        double ancreA, ancreB, normA, normB, distanceEau = -1.0;
-        boolean place;
+        double ancreA, ancreB, normA, normB;
         /** Lot G5 : un bâtiment du joueur (il garde son sol, comme une maison). */
         boolean joueur;
-        int id = -1, rue = -1, metier, etat, annee;
+        int id = -1, metier, etat, annee;
         Batiments.Plan plan;
     }
 
@@ -203,7 +208,6 @@ public class Villages {
     private final Terrain.Point point = new Terrain.Point();
     private final Terrain.Point sol = new Terrain.Point();
     private final double[] coin = new double[3];
-    private final double[] proche = new double[3];
     private Terrain terrain;
     private double rayonPlace;
     private Grille grille;
@@ -292,7 +296,6 @@ public class Villages {
 
         Batiments.Plan central = Batiments.planCentral(melanger(v * 1000003L), n);
         rayonPlace = central.rayon() + 3.0 + Math.min(4.0, Math.sqrt(n) * 0.3);
-        double altCentre = hauteur(0.0, 0.0);
 
         Metiers.Profil profil = Metiers.profil(population, v);
         double etendue = 30.0 + Math.sqrt(n) * 9.0;
@@ -600,74 +603,6 @@ public class Villages {
         return Math.max(altitude * 1000.0, 0.0) + MicroRelief.hauteur(p[0], p[1], p[2], altitude, terrain.hauteurPlaines);
     }
 
-    private Rue tracer(double a, double b, double cap, double longueurMax, double largeur, int type, List<Rue> reseau, Rue mere, Random r) {
-        Rue rue = new Rue(largeur, type);
-        double alt = hauteur(a, b);
-        if (Double.isNaN(alt)) return rue;
-        rue.ajouter(a, b);
-        double courbe = (r.nextDouble() - 0.5) * 0.14;
-        while (rue.longueur < longueurMax) {
-            double meilleur = Double.MAX_VALUE, ma = 0, mb = 0, mc = 0, malt = 0;
-            boolean mpont = false;
-            for (int c = -2; c <= 2; c++) {
-                double essai = cap + courbe + c * 0.22;
-                double na = a + Math.cos(essai) * PAS_RUE, nb = b + Math.sin(essai) * PAS_RUE;
-                if (Math.hypot(na, nb) < rayonPlace * 0.9) continue;
-                double h = hauteur(na, nb);
-                double cout;
-                boolean pont = false;
-                if (Double.isNaN(h)) {
-                    double l = traverser(a, b, essai, alt, mere == null ? PONT_MAX : PONT_RUELLE);
-                    if (l <= 0.0) continue;
-                    na = a + Math.cos(essai) * l;
-                    nb = b + Math.sin(essai) * l;
-                    h = hauteur(na, nb);
-                    pont = true;
-                    cout = 1.5 + Math.abs(c) * 0.25 + r.nextDouble() * 0.35;
-                } else {
-                    double pente = Math.abs(h - alt) / PAS_RUE;
-                    if (pente > PENTE_MAX_RUE) continue;
-                    cout = pente * 6.0 + Math.max(0.0, h - alt) / PAS_RUE * 4.0 + Math.abs(c) * 0.25 + r.nextDouble() * 0.35;
-                }
-                if (cout < meilleur) {
-                    meilleur = cout;
-                    ma = na;
-                    mb = nb;
-                    mc = essai;
-                    malt = h;
-                    mpont = pont;
-                }
-            }
-            if (meilleur == Double.MAX_VALUE) {
-                if (Double.isNaN(hauteur(a + Math.cos(cap) * PAS_RUE, b + Math.sin(cap) * PAS_RUE))) rue.rive = new double[] { a, b, cap, hauteurPoint(a, b) };
-                break;
-            }
-            rue.ajouter(ma, mb, mpont);
-            a = ma;
-            b = mb;
-            cap = mc;
-            alt = malt;
-            if (rue.longueur > 6.0 && plusProche(a, b, reseau, mere) < (mere == null ? JONCTION : ECART_RUES * 0.6)) {
-                rue.ajouter(proche[1], proche[2]);
-                break;
-            }
-        }
-        return rue;
-    }
-
-    private double traverser(double a, double b, double cap, double alt, double portee) {
-        double ca = Math.cos(cap), cb = Math.sin(cap);
-        for (double d = PAS_RUE + 1.0; d <= portee; d += 1.0) {
-            double h = hauteur(a + ca * d, b + cb * d);
-            if (Double.isNaN(h)) continue;
-            double l = d + 1.5;
-            double rive = hauteur(a + ca * l, b + cb * l);
-            if (Double.isNaN(rive) || Math.abs(rive - alt) > l * 0.12 + 0.5) return -1.0;
-            return l;
-        }
-        return -1.0;
-    }
-
     private void choisirSite() {
         double bx = p[0], by = p[1], bz = p[2];
         repere(bx, by, bz);
@@ -965,26 +900,6 @@ public class Villages {
         return false;
     }
 
-    private double plusProche(double a, double b, List<Rue> reseau, Rue mere) {
-        proche[0] = Double.MAX_VALUE;
-        for (Rue rue : reseau) {
-            if (rue == mere) continue;
-            for (int s = 0; s + 1 < rue.nombre; s++) {
-                double a0 = rue.points[s * 2], b0 = rue.points[s * 2 + 1], a1 = rue.points[s * 2 + 2], b1 = rue.points[s * 2 + 3];
-                double da = a1 - a0, db = b1 - b0, l2 = da * da + db * db;
-                double t = l2 < 1e-9 ? 0.0 : Math.max(0.0, Math.min(1.0, ((a - a0) * da + (b - b0) * db) / l2));
-                double qa = a0 + da * t, qb = b0 + db * t;
-                double d = Math.hypot(a - qa, b - qb);
-                if (d < proche[0]) {
-                    proche[0] = d;
-                    proche[1] = qa;
-                    proche[2] = qb;
-                }
-            }
-        }
-        return proche[0];
-    }
-
     private boolean libre(Lot lot) {
         Batiments.Plan pl = lot.plan;
         double c = Math.cos(pl.angle), s = Math.sin(pl.angle);
@@ -1000,22 +915,6 @@ public class Villages {
         return true;
     }
 
-    private Lot poser(Lot modele, Batiments.Plan plan) {
-        Lot lot = new Lot();
-        lot.ancreA = modele.ancreA;
-        lot.ancreB = modele.ancreB;
-        lot.normA = modele.normA;
-        lot.normB = modele.normB;
-        lot.place = modele.place;
-        lot.rue = modele.rue;
-        lot.a = modele.ancreA + modele.normA * plan.profondeur * 0.5;
-        lot.b = modele.ancreB + modele.normB * plan.profondeur * 0.5;
-        lot.plan = plan;
-        lot.metier = plan.metier;
-        plan.orienter(Math.atan2(-modele.normA, modele.normB));
-        return lot;
-    }
-
     private double eauProche(double a, double b, double portee) {
         for (double d = 1.0; d <= portee; d += 1.0) {
             int n = Math.max(8, (int) (d * 2.0));
@@ -1026,55 +925,6 @@ public class Villages {
             }
         }
         return Double.MAX_VALUE;
-    }
-
-    private double note(Lot lot, int lieu, int grandes, Random r) {
-        double distance = Math.hypot(lot.ancreA, lot.ancreB);
-        switch (lieu) {
-            case Metiers.PLACE:
-                return lot.place ? r.nextDouble() : Double.NaN;
-            case Metiers.GRANDE_RUE:
-                if (lot.place || lot.rue < 0 || lot.rue >= grandes) return Double.NaN;
-                return Math.abs(distance - rayonPlace - 14.0) + r.nextDouble() * 8.0;
-            case Metiers.BORD:
-                return lot.place ? Double.NaN : -distance + r.nextDouble() * 15.0;
-            case Metiers.RIVE: {
-                if (lot.place) return Double.NaN;
-                if (lot.distanceEau < 0.0) lot.distanceEau = eauProche(lot.ancreA, lot.ancreB, 25.0);
-                return lot.distanceEau > 25.0 ? Double.NaN : lot.distanceEau + r.nextDouble() * 4.0;
-            }
-            case Metiers.HAUT:
-                return lot.place ? Double.NaN : -grille.hauteur(lot.ancreA, lot.ancreB) + distance * 0.03 + r.nextDouble() * 2.0;
-            default:
-                return lot.place ? Double.NaN : distance * 0.5 + r.nextDouble() * 25.0;
-        }
-    }
-
-    private void placerMetier(int m, int rang, List<Lot> lots, List<Lot> poses, int grandes, long v, Random r) {
-        boolean roue = m == Metiers.MOULIN && grille.riviere;
-        for (int essai = 0; essai < 2; essai++) {
-            int lieu = m == Metiers.MOULIN ? (roue ? Metiers.RIVE : Metiers.BORD) : Metiers.LIEU[m];
-            int nombre = lots.size();
-            double[] notes = new double[nombre];
-            Integer[] ordre = new Integer[nombre];
-            for (int k = 0; k < nombre; k++) {
-                notes[k] = note(lots.get(k), lieu, grandes, r);
-                ordre[k] = k;
-            }
-            Arrays.sort(ordre, (u, w) -> Double.compare(Double.isNaN(notes[u]) ? Double.MAX_VALUE : notes[u], Double.isNaN(notes[w]) ? Double.MAX_VALUE : notes[w]));
-            long g = melanger(v * 7777777L + rang * 31L + m);
-            for (int q = 0; q < Math.min(nombre, 120); q++) {
-                int k = ordre[q];
-                if (Double.isNaN(notes[k])) break;
-                Lot lot = poser(lots.get(k), Batiments.planMetier(g, m, roue));
-                lot.id = poses.size();
-                if (!libre(lot)) continue;
-                poses.add(lot);
-                return;
-            }
-            if (!roue) return;
-            roue = false;
-        }
     }
 
     /** Le tableau des annonces (missions) : sur la place, du côté opposé au puits, face au centre. */
@@ -1575,7 +1425,6 @@ public class Villages {
         lot.normB = -fb;
         lot.ancreA = ca + fa * plan.profondeur * 0.5;
         lot.ancreB = cb + fb * plan.profondeur * 0.5;
-        lot.place = lieu == Metiers.PLACE || Math.hypot(lot.ancreA, lot.ancreB) < rayonPlace + 1.5;
         lot.priorite = ancreUsure;
         lot.plan = plan;
         lot.metier = plan.metier;
@@ -1839,57 +1688,6 @@ public class Villages {
         simplifier(xs, ys, indice, i1, tolerance, garde);
     }
 
-    private Grille quadriller(List<Rue> reseau, List<double[]> pontons) {
-        double etendue = rayonPlace;
-        for (Rue rue : reseau) {
-            for (int s = 0; s < rue.nombre; s++) etendue = Math.max(etendue, Math.max(Math.abs(rue.points[s * 2]), Math.abs(rue.points[s * 2 + 1])));
-        }
-        int cote = 2 * (int) Math.ceil(etendue + MARGE_GRILLE);
-        Grille g = new Grille(cote);
-        boolean[] rivieres = new boolean[cote];
-        Terrain t = terrain;
-        double cx = centreX, cy = centreY, cz = centreZ;
-        double[] e = est.clone(), nd = nord.clone();
-        IntStream.range(0, cote).parallel().forEach(j -> {
-            Terrain.Point pt = new Terrain.Point(), sl = new Terrain.Point();
-            double[] cn = new double[3];
-            double b = g.centre(j) / RAYON_METRES;
-            for (int i = 0; i < cote; i++) {
-                double a = g.centre(i) / RAYON_METRES;
-                double px = cx + e[0] * a + nd[0] * b, py = cy + e[1] * a + nd[1] * b, pz = cz + e[2] * a + nd[2] * b;
-                double l = Math.sqrt(px * px + py * py + pz * pz);
-                px /= l;
-                py /= l;
-                pz /= l;
-                t.echantillonner(px, py, pz, 11, pt);
-                float alt = RenduTuiles.altitudeSol(t, px, py, pz, sl, cn);
-                int k = j * cote + i;
-                g.sol[k] = (float) (Math.max(alt * 1000.0, 0.0) + MicroRelief.hauteur(px, py, pz, alt, t.hauteurPlaines));
-                if (pt.riviere) rivieres[j] = true;
-                if (pt.riviere || pt.lac || alt <= 0f) g.occupation[k] = Grille.EAU;
-                else if (pt.altitude < ALTITUDE_MIN) g.occupation[k] = Grille.INTERDIT;
-            }
-        });
-        for (boolean b : rivieres) g.riviere |= b;
-        g.disque(0.0, 0.0, rayonPlace, Grille.PLACE);
-        for (Rue rue : reseau) {
-            for (int s = 0; s + 1 < rue.nombre; s++) g.segment(rue.points[s * 2], rue.points[s * 2 + 1], rue.points[s * 2 + 2], rue.points[s * 2 + 3], rue.largeur * 0.5 + 0.1, Grille.RUE, MARGE_GRILLE);
-        }
-        for (double[] o : pontons) g.segment(o[0], o[1], o[2], o[3], o[4] * 0.5, Grille.RUE, 0.0);
-        return g;
-    }
-
-    private static boolean chevauche(double a1, double b1, double c1, double s1, double hx1, double hz1, double a2, double b2, double c2, double s2, double hx2, double hz2) {
-        double[][] axes = { { c1, s1 }, { s1, -c1 }, { c2, s2 }, { s2, -c2 } };
-        double da = a2 - a1, db = b2 - b1;
-        for (double[] ax : axes) {
-            double r1 = hx1 * Math.abs(c1 * ax[0] + s1 * ax[1]) + hz1 * Math.abs(s1 * ax[0] - c1 * ax[1]);
-            double r2 = hx2 * Math.abs(c2 * ax[0] + s2 * ax[1]) + hz2 * Math.abs(s2 * ax[0] - c2 * ax[1]);
-            if (Math.abs(da * ax[0] + db * ax[1]) > r1 + r2) return false;
-        }
-        return true;
-    }
-
     private static double distance(double a, double b, double a0, double b0, double a1, double b1) {
         double da = a1 - a0, db = b1 - b0, l2 = da * da + db * db;
         double t = l2 < 1e-9 ? 0.0 : Math.max(0.0, Math.min(1.0, ((a - a0) * da + (b - b0) * db) / l2));
@@ -1992,10 +1790,6 @@ public class Villages {
             if (dx * dx + dy * dy + dz * dz < village.rayon * village.rayon) return true;
         }
         return false;
-    }
-
-    private static double hasard(int v, int i, int j) {
-        return (melanger(v * 7919L + i * 104729L + j * 1299709L) >>> 11) * 0x1.0p-53;
     }
 
     private static long melanger(long x) {

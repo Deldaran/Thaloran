@@ -208,8 +208,6 @@ public class Flammes {
         }
         float limite = minY + (maxY - minY) * niveau;
         int valeurMax = braises ? 9 : (int) (16 + 18 * force);
-        float seuilFoyer = 0.975f - force * 0.06f;
-        int temps = (int) (inc.temps * 2.5f);
         for (int c = Math.max(0, colonne(minX)); c <= Math.min(largeur - 1, colonne(maxX)); c++) {
             float x = inc.origineX + (cx0 + c + 0.5f) * cote;
             float bas = Float.MAX_VALUE, haut = -Float.MAX_VALUE;

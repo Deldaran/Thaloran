@@ -114,10 +114,6 @@ public final class Noblesse {
         return Recit.rang(p, e, femme) + " " + nom + ", " + Recit.du(Recit.nomMaison(p, p.etats.maison[e]));
     }
 
-    private String sire(int e) {
-        return souveraine(e) ? "Majesté" : "Sire";
-    }
-
     int maisonDe(int e) {
         return e >= 0 && e < p.etats.maison.length ? p.etats.maison[e] : -1;
     }
@@ -646,7 +642,6 @@ public final class Noblesse {
 
     /** « Mes fiefs » (Mon personnage) : le service et les fiefs. */
     Joueur.Scene accueil() {
-        Fiche f = j.fiche();
         StringBuilder t = new StringBuilder();
         if (noble) t.append("Tu es noble : on t'appelle ").append(titre()).append(maisonEpousee >= 0 ? ", de la " + Recit.nomMaison(p, maisonEpousee) : "").append(".\n");
         if (suzerain >= 0) t.append("Tu sers ").append(souverain(suzerain)).append(" (faveur ").append(Math.round(faveur(suzerain))).append(").\n");

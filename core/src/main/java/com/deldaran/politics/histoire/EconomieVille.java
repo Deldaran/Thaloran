@@ -175,7 +175,6 @@ public final class EconomieVille {
         }
     }
 
-    private final Population p;
     public final int ville;
     public final int habitants;
     public final boolean garnison;
@@ -185,7 +184,6 @@ public final class EconomieVille {
     private final float[] referenceLocale;
 
     EconomieVille(Population p, int ville, Metiers.Profil profil, float fertilite, float boise, float mines) {
-        this.p = p;
         this.ville = ville;
         this.habitants = Math.max(10, p.villes.habitants[ville]);
         int n = Biens.TOUS.size();

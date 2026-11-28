@@ -329,7 +329,6 @@ public final class Destin {
     Joueur.Scene scene() {
         Fiche f = j.fiche();
         actualiser();
-        Renommee r = j.renommee();
         StringBuilder t = new StringBuilder();
         if (f.aspiration >= 0) {
             Aspirations.Aspiration a = Aspirations.TOUTES.get(f.aspiration);

@@ -16,7 +16,7 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 
 public class Joueur {
-    private static final int FORMAT = 26;
+    private static final int FORMAT = 27;
     /** Index du tableau distances : un par atelier (Metiers), puis la place du marché, puis la sortie de la ville. */
     public static final int LIEU_MARCHE = Metiers.NOMBRE, LIEU_DEHORS = Metiers.NOMBRE + 1, LIEUX = Metiers.NOMBRE + 2;
     /** Distance (m) en dessous de laquelle on est « devant » un atelier ou un étal. */
@@ -365,6 +365,8 @@ public class Joueur {
     public volatile int[] batisVue = new int[0];
     /** Lot G5 : le terrain libre devant le joueur (ville, a, b, angle, métiers qui y tiennent en bits), posé par l'écran ; null sinon. */
     public volatile double[] terrainLibre;
+    /** Lot J4 : la lanière de champ sous le joueur (FirstScreen) : ville, centre a, b, sorte, rang, demi-longueur, demi-largeur ; null sinon. */
+    public volatile double[] champVu;
     /** Lot G5 : les bâtiments du joueur sur des terrains libres, pour l'écran (ville, a, b, angle, métier, chantier par six). */
     public volatile float[] constructionsVue = new float[0];
     public volatile int constructionsVersion;
@@ -592,6 +594,12 @@ public class Joueur {
     /** La scène « Travail » (touche L). */
     public Scene allerTravailler() {
         if (fiche == null) return accueil();
+        // Lot J4 : dans son champ, L fait le travail du jour.
+        double[] c = champVu;
+        if (c != null && (int) c[0] == villeIci()) {
+            Scene s = terre.aLaMain(c);
+            if (s != null) return s;
+        }
         return travail.accueil();
     }
 
@@ -1187,6 +1195,9 @@ public class Joueur {
             if (noble != null) return noble;
             Scene caserne = armee.devant(distances);
             if (caserne != null) return caserne;
+            // Lot J4 : dans un champ : le sien (ton lopin), ou l'acheter ou le louer.
+            double[] c = champVu;
+            if (c != null && (int) c[0] == villeIci()) return terre.champ(c);
             EconomieVille.Agent a = agentDevant();
             if (a != null) {
                 Entreprise.Atelier mien = a.lieu < Metiers.NOMBRE ? atelierDevant(a.lieu) : null;
@@ -1455,6 +1466,7 @@ public class Joueur {
             notables.ecrire(sortie);
             sortie.writeBoolean(fiche != null);
             if (fiche != null) fiche.aspect.ecrire(sortie);
+            terre.ecrireChamps(sortie);
         } catch (IOException | GdxRuntimeException e) {
             System.err.println("Impossible d'enregistrer le joueur : " + e.getMessage());
         }
@@ -1544,6 +1556,7 @@ public class Joueur {
                 Aspect aspectLu = Aspect.lire(entree);
                 if (lue != null) lue.aspect = aspectLu;
             }
+            if (format >= 27) terreLue.lireChamps(entree);
             Foule f = p.foules[q][r];
             if (f == null) return;
             boolean manquants = false;

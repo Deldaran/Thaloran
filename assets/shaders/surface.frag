@@ -19,7 +19,9 @@ varying vec2 v_texCoords;
 const float TEXEL = 0.09;
 const float FENETRE = 512.0;
 const float PROFONDEUR = 0.12;
-const vec2 LUMIERE = vec2(-0.70710678, 0.70710678);
+// Lot L1 : la lumière du relief vient du soleil (dans le repère du cadre) ; la nuit, du haut à gauche.
+uniform vec2 u_lumiere;
+#define LUMIERE u_lumiere
 
 float mod289(float x) {
     return x - floor(x / 289.0) * 289.0;

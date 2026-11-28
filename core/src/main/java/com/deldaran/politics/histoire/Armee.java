@@ -218,7 +218,6 @@ public final class Armee {
     }
 
     Joueur.Scene caserne(String message) {
-        Fiche f = j.fiche();
         int v = j.villeIci();
         int dispo = disponibles(v, 10);
         StringBuilder t = new StringBuilder("La caserne " + Creation.de(ville(v)) + ". " + dispo + " hommes s'engageraient cette saison.");
@@ -365,7 +364,6 @@ public final class Armee {
 
     /** À la cour d'un royaume e : la guerre (l'ost, le mercenariat) et la couronne. */
     void choixCour(Joueur.Scene s, int e) {
-        Fiche f = j.fiche();
         Noblesse n = j.noblesse();
         int ennemi = p.etats.ennemi[e];
         if (roi(e)) {

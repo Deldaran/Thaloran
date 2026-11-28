@@ -19,7 +19,7 @@ final class Emplois {
     private Emplois() {
     }
 
-    private static long graine(int ville, long id) {
+    static long graine(int ville, long id) {
         return Travail.melanger(id * 2654435761L + ville * 40503L);
     }
 
@@ -78,10 +78,19 @@ final class Emplois {
         }
     }
 
+    /** Lot J3 : un quart de ceux qui travaillent la terre gardent les bêtes (le même tirage que la phrase de son métier). */
+    static boolean berger(int ville, long id) {
+        return berger(graine(ville, id));
+    }
+
+    private static boolean berger(long g) {
+        return ((g >>> 5) & 3L) == 3L;
+    }
+
     /** Ce que fait celui qui travaille en ce lieu de l'économie (champs, forêt, mine, colporteurs, place, ateliers). */
     static String phrase(int lieu, long g) {
         switch (lieu) {
-            case Biens.CHAMPS: return ((g >>> 5) & 3L) == 3L ? "garde les bêtes" : "travaille aux champs";
+            case Biens.CHAMPS: return berger(g) ? "garde les bêtes" : "travaille aux champs";
             case Biens.FORET: return "coupe du bois";
             case Biens.MINE: return "travaille à la mine";
             case Biens.DEHORS: return "court les routes avec les colporteurs";

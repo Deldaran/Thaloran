@@ -52,6 +52,10 @@ public final class Combat {
         /** Les ennemis se sont rendus sans combattre. */
         public boolean reddition;
         public int repaire = -1;
+        /** Lot M2 : la bataille se joue en direct à l'écran (Bataille) au lieu d'être tirée d'avance ; tactique (÷ 10) et moral de chaque camp. */
+        public boolean direct;
+        public final float[] tactique = new float[2], moral = new float[2];
+        public long graine;
 
         public int compter(int camp, int etat) {
             int n = 0;
@@ -91,16 +95,45 @@ public final class Combat {
     }
 
     public static Resultat resoudre(List<Combattant> combattants, float tactiqueNous, float tactiqueEux, float moralNous, float moralEux, long graine) {
+        Resultat r = engager(combattants, tactiqueNous, tactiqueEux, moralNous, moralEux, graine);
+        r.direct = false;
+        poursuivre(r, graine);
+        return r;
+    }
+
+    /** Lot M2 : une bataille prête à être jouée en direct (rien n'est encore tiré). */
+    public static Resultat engager(List<Combattant> combattants, float tactiqueNous, float tactiqueEux, float moralNous, float moralEux, long graine) {
         Resultat r = new Resultat();
         r.tous.addAll(combattants);
+        r.direct = true;
+        r.tactique[NOUS] = tactiqueNous / 10f;
+        r.tactique[EUX] = tactiqueEux / 10f;
+        r.moral[NOUS] = moralNous;
+        r.moral[EUX] = moralEux;
+        r.graine = graine;
+        return r;
+    }
+
+    /** Le moral d'un camp après la chute d'un des siens (effectif : la taille de ce camp au début). */
+    public static void perte(Resultat r, Combattant tombe) {
+        int effectif = 0;
+        for (Combattant c : r.tous) if (c.camp == tombe.camp) effectif++;
+        r.moral[tombe.camp] -= MORAL_PERTE / Math.max(1, effectif) * (tombe.joueur ? 2f : 1f);
+    }
+
+    /**
+     * Tire la suite de la bataille, tour par tour, à partir de l'état présent de chacun (toute la bataille pour resoudre ; la fin
+     * d'une bataille jouée en direct quand le joueur est tombé ou qu'elle traîne).
+     */
+    public static void poursuivre(Resultat r, long graine) {
         Random h = new Random(graine);
-        float[] tactique = { tactiqueNous / 10f, tactiqueEux / 10f };
-        float[] moral = { moralNous, moralEux };
+        float[] tactique = r.tactique;
+        float[] moral = r.moral;
         int[] effectif = new int[2];
         for (Combattant c : r.tous) effectif[c.camp]++;
         if (effectif[NOUS] == 0 || effectif[EUX] == 0) {
             r.vainqueur = effectif[NOUS] > 0 ? NOUS : EUX;
-            return r;
+            return;
         }
         List<Integer> ordre = new ArrayList<>();
         List<Integer> cibles = new ArrayList<>();
@@ -157,6 +190,5 @@ public final class Combat {
             if (debout1 == 0) r.vainqueur = NOUS;
             else if (debout0 == 0) r.vainqueur = EUX;
         }
-        return r;
     }
 }
